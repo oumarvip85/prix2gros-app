@@ -59,8 +59,21 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
           chmod 600 android/key.properties
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      - name: Analyse du code
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > "$RUNNER_TEMP/analyze.txt" 2>&1; code=$?
+          cat "$RUNNER_TEMP/analyze.txt"
+          # erreurs visibles dans les annotations (lisibles sans télécharger les journaux)
+          grep -E "^\s*(error|warning) " "$RUNNER_TEMP/analyze.txt" | head -10 | sed 's/^[[:space:]]*//' | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          exit $code
+      - name: Tests
+        run: |
+          set +e
+          flutter test > "$RUNNER_TEMP/test.txt" 2>&1; code=$?
+          cat "$RUNNER_TEMP/test.txt"
+          [ $code -eq 0 ] || grep -E "Error|Expected|Actual|Failed|error:" "$RUNNER_TEMP/test.txt" | head -10 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          exit $code
       - name: APK (arm64 récents, arm 32 bits anciens)
         run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/symbols -P force-version-code-ignoring-abi=true --dart-define=API_BASE=$API_BASE --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
       - name: AAB (Google Play)
@@ -95,3 +108,25 @@ jobs:
           name: prix2gros-android
           path: ${{ runner.temp }}/out/
           retention-days: 30
+
+  release:
+    # Version publiée sur GitHub (APK + AAB + empreintes), récupérée ensuite pour la page de téléchargement du site.
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum *.aab > SHA256SUMS-aab
+          gh release create "android-$((VERSION_BASE + GITHUB_RUN_NUMBER))" *.apk *.aab SHA256SUMS SHA256SUMS-aab prix2gros.signature.txt \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Prix2Gros Android build $((VERSION_BASE + GITHUB_RUN_NUMBER))" \
+            --notes "APK (64 et 32 bits) et AAB signés avec la clé d'upload. Commit ${{ github.sha }}."

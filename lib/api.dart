@@ -73,8 +73,8 @@ class OptionGroup {
 int _int(Object? v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? d;
 double _dbl(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
-class Page {
-  Page(this.items, this.page, this.totalPages);
+class ProductPage {
+  ProductPage(this.items, this.page, this.totalPages);
   final List<Product> items;
   final int page;
   final int totalPages;
@@ -98,14 +98,14 @@ class Api {
   List<Product> _list(Object? raw) =>
       (raw is List ? raw : const []).whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
 
-  Future<Page> products({int page = 1, String? categorie, String tri = 'recent', int limit = 20}) async {
+  Future<ProductPage> products({int page = 1, String? categorie, String tri = 'recent', int limit = 20}) async {
     final b = await _get('products.php', {
       'page': '$page',
       'limit': '$limit',
       'tri': tri,
       if (categorie != null && categorie.isNotEmpty) 'categorie': categorie,
     });
-    return Page(_list(b['data']), _int(b['page'], page), _int(b['total_pages'], 1));
+    return ProductPage(_list(b['data']), _int(b['page'], page), _int(b['total_pages'], 1));
   }
 
   Future<List<Product>> search(String q) async {
