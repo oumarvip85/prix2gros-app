@@ -1,0 +1,97 @@
+# Application Android Prix2Gros (Flutter) : APK 64 et 32 bits pour le site, AAB pour Google Play.
+# Signés avec la clé d'upload (secrets GitHub), signatures vérifiées.
+name: Application Prix2Gros
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["lib/**", "pubspec.yaml", "tool/**", "test/**", ".github/workflows/mobile.yml"]
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+  API_BASE: "https://prix2gros.fr/api/v1"
+  # Numéro de build = base + numéro d'exécution. La base doit rester au-dessus du versionCode publié sur le Play Store.
+  VERSION_BASE: "1000"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Projet Android (package com.prix2gros)
+        run: |
+          flutter create --org com --project-name prix2gros --platforms android .
+          python3 tool/ci_setup.py
+      - name: Clé de publication
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secrets de signature Android incomplets."; exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          chmod 600 "$RUNNER_TEMP/upload.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" > "$RUNNER_TEMP/cert.txt" 2>&1 \
+            || { echo "::error::Keystore illisible : vérifier les 4 secrets."; exit 1; }
+          grep -E "SHA1:|SHA256:" "$RUNNER_TEMP/cert.txt" | sed 's/^[[:space:]]*//' > "$RUNNER_TEMP/fingerprints.txt"
+          cat "$RUNNER_TEMP/fingerprints.txt"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          chmod 600 android/key.properties
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: APK (arm64 récents, arm 32 bits anciens)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/symbols -P force-version-code-ignoring-abi=true --dart-define=API_BASE=$API_BASE --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
+      - name: AAB (Google Play)
+        run: flutter build appbundle --release --dart-define=API_BASE=$API_BASE --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
+      - name: Vérifier les signatures
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          APK32=build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          WANT=$(grep SHA256: "$RUNNER_TEMP/fingerprints.txt" | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          for f in "$APK" "$APK32"; do
+            GOT=$("$APKSIGNER" verify --print-certs "$f" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+            [ "$GOT" = "$WANT" ] || { echo "::error::$f non signé avec la clé de publication."; exit 1; }
+          done
+          jarsigner -verify -strict "$AAB" | tail -1
+          [ "$(keytool -printcert -jarfile "$AAB" | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')" = "$WANT" ] || { echo "::error::AAB non signé avec la clé de publication."; exit 1; }
+          echo "Signature APK et AAB conformes."
+      - name: Regrouper
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/out/prix2gros.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$RUNNER_TEMP/out/prix2gros-32bits.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/prix2gros.aab"
+          { echo "Application : prix2gros"; cat "$RUNNER_TEMP/fingerprints.txt"; } > "$RUNNER_TEMP/out/prix2gros.signature.txt"
+          (cd "$RUNNER_TEMP/out" && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/cert.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prix2gros-android
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
