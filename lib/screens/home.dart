@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import 'account.dart';
+import 'common.dart';
 import 'my_lists.dart';
 import 'website.dart';
 import '../state.dart';
@@ -41,17 +42,42 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     Session.instance.addListener(_loadLastViewed);
     _loadLastViewed();
+    _loadCards();
     _reload();
+  }
+
+  ({String image, double prix})? _group;
+  ({String image, double prix})? _pack;
+
+  /// Images des cartes « Achats groupés » et « Packs PME ».
+  Future<void> _loadCards() async {
+    try {
+      final l = (await Api.instance.get('group_buy.php', {'action': 'list'}))['groups'];
+      if (l is List && l.isNotEmpty && mounted) {
+        final m = l.first as Map;
+        setState(() => _group = (image: '${m['image'] ?? ''}', prix: asNum(m['prix_groupe'])));
+      }
+    } catch (_) {}
+    try {
+      final l = (await Api.instance.get('packs_list.php'))['packs'];
+      if (l is List && l.isNotEmpty && mounted) {
+        final m = l.first as Map;
+        setState(() => _pack = (image: '${m['image_url'] ?? ''}', prix: asNum(m['prix'])));
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadLastViewed() async {
     if (!Session.instance.isLoggedIn) {
-      lastViewedImage.value = null;
+      lastViewed.value = null;
       return;
     }
     try {
       final l = (await Api.instance.get('account.php', {'action': 'history'}))['data'];
-      if (l is List && l.isNotEmpty) lastViewedImage.value = (l.first as Map)['image_url']?.toString();
+      if (l is List && l.isNotEmpty) {
+        final m = l.first as Map;
+        lastViewed.value = (image: '${m['image_url'] ?? ''}', prix: asNum(m['prix']));
+      }
     } catch (_) {}
   }
 
@@ -141,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 controller: _scroll,
                 slivers: [
                   if (_banners.isNotEmpty) SliverToBoxAdapter(child: HeroSlider(banners: _banners, onOpen: _open)),
-                  SliverToBoxAdapter(child: _features()),
+                  SliverToBoxAdapter(child: ListenableBuilder(listenable: lastViewed, builder: (_, _) => _features())),
                   if (_promos.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Promotions', _promos, 155, mini: false, link: 'Voir tout →')),
                   if (_viewed.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Produits les plus visités', _viewed, 110)),
                   if (_recent.isNotEmpty) SliverToBoxAdapter(child: _section('🆕 Nouveaux produits', _recent, 110, link: 'Voir plus →')),
@@ -185,52 +211,65 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _features() {
-    Widget card(Widget picture, String label, VoidCallback onTap) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Material(
-              color: Colors.white,
-              elevation: 2,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-                  child: Column(
-                    children: [
-                      SizedBox(height: 80, child: picture),
-                      const SizedBox(height: 10),
-                      if (label.contains(' '))
-                        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333)))
-                      else
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333)))),
-                    ],
+    Widget card(({String image, double prix})? item, String asset, String label, VoidCallback onTap) => Expanded(
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(7),
+                child: Column(children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (item == null || item.image.isEmpty)
+                          ColoredBox(color: const Color(0xFFF5F5F5), child: Padding(padding: const EdgeInsets.all(14), child: Image.asset(asset, fit: BoxFit.contain)))
+                        else
+                          ProductImage(url: item.image),
+                        if (item != null && item.prix > 0)
+                          Positioned(
+                            left: 4,
+                            right: 4,
+                            bottom: 4,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(color: const Color(0xEEFFFFFF), borderRadius: BorderRadius.circular(20)),
+                                child: FittedBox(child: Text(fcfa(item.prix), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF222222)))),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 20,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222)))),
+                  ),
+                ]),
               ),
             ),
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
-      child: Row(children: [
-        card(
-            ValueListenableBuilder<String?>(
-              valueListenable: lastViewedImage,
-              builder: (_, url, __) => url == null || url.isEmpty
-                  ? Image.asset('assets/brand/historique.png', fit: BoxFit.contain)
-                  : ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(aspectRatio: 1, child: ProductImage(url: url))),
-            ),
-            'Historique', () {
+      padding: const EdgeInsets.all(12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        card(lastViewed.value, 'assets/brand/historique.png', 'Historique', () {
           if (!Session.instance.isLoggedIn) {
             openAccount(context);
             return;
           }
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
         }),
-        card(Image.asset('assets/brand/achat_groupe.png', fit: BoxFit.contain), 'Achats Groupés', () => _soon('Achats groupés')),
-        card(Image.asset('assets/brand/pack_pme.png', fit: BoxFit.contain), 'Packs PME', () => widget.onGoTab(4)),
+        const SizedBox(width: 8),
+        card(_group, 'assets/brand/achat_groupe.png', 'Achats groupés', () => _soon('Achats groupés')),
+        const SizedBox(width: 8),
+        card(_pack, 'assets/brand/pack_pme.png', 'Packs PME', () => widget.onGoTab(4)),
       ]),
     );
   }

@@ -24,6 +24,8 @@ const _status = {
 
 String _label(dynamic s) => _status['${s ?? ''}'.toLowerCase()] ?? '${s ?? '—'}';
 
+bool _unpaid(Object? s) => const ['', 'null', 'pending', 'en_attente'].contains('$s'.toLowerCase().trim());
+
 class MyPacksScreen extends StatelessWidget {
   const MyPacksScreen({super.key});
 
@@ -42,8 +44,8 @@ class MyPacksScreen extends StatelessWidget {
             kv('Statut', _label(o['statut'])),
             kv('Total', fcfa(asNum(o['total'])), color: p2gRed),
             const SizedBox(height: 8),
-            // Les packs sont toujours expédiés par bateau.
-            ArrivalCard(compact: true, status: o['statut_commande'], start: o['created_at'], real: o['date_arrivee_colis'], method: 'bateau'),
+            // Les packs sont toujours expédiés par bateau. Le délai ne court qu'une fois payé.
+            if (!_unpaid(o['statut'])) ArrivalCard(compact: true, status: o['statut_commande'], start: o['paid_at'] ?? o['created_at'], real: o['date_arrivee_colis'], method: 'bateau'),
           ]),
       ],
     );
@@ -70,7 +72,9 @@ class PackOrderScreen extends StatelessWidget {
         ]),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: ArrivalCard(status: o['statut_commande'], start: o['created_at'], real: o['date_arrivee_colis'], method: 'bateau'),
+          child: _unpaid(o['statut'])
+              ? card([const Text("Le délai d'arrivée sera calculé après confirmation du paiement.", style: TextStyle(color: p2gTextLight))])
+              : ArrivalCard(status: o['statut_commande'], start: o['paid_at'] ?? o['created_at'], real: o['date_arrivee_colis'], method: 'bateau'),
         ),
         for (final i in _maps(o['items']))
           card([
@@ -79,7 +83,7 @@ class PackOrderScreen extends StatelessWidget {
             kv('Total', fcfa(asNum(i['total']))),
           ]),
         card([kv('Total', fcfa(asNum(o['total'])), color: p2gRed)]),
-        if ('${o['statut']}'.toLowerCase() == 'en_attente') PackPayButton(id: id, total: asNum(o['total'])),
+        if (_unpaid(o['statut'])) PackPayButton(id: id, total: asNum(o['total'])),
       ],
     );
   }

@@ -8,6 +8,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'auth.dart';
 import 'common.dart';
+import 'gallery.dart';
 import 'my_lists.dart';
 import 'wave_waiting.dart';
 
@@ -194,23 +195,13 @@ class PackDetailScreen extends StatelessWidget {
       load: () async => (await Api.instance.get('packs_detail.php', {'id': '$id'}))['pack'] as Map,
       build: (context, p, _) {
         final extra = p['images_supplementaires'];
+        final video = (p['video'] ?? '').toString();
         final images = <String>[
           if ((p['image_principale_url'] ?? '').toString().isNotEmpty) '${p['image_principale_url']}',
           if (extra is List) for (final u in extra) '$u',
         ];
-        final video = (p['video'] ?? '').toString();
         return [
-          if (images.isNotEmpty)
-            SizedBox(
-              height: 320,
-              child: PageView(children: [
-                for (var i = 0; i < images.length; i++)
-                  Stack(fit: StackFit.expand, children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(16), child: ProductImage(url: images[i], fit: BoxFit.contain)),
-                    Positioned(right: 10, bottom: 10, child: Chip(label: Text('${i + 1}/${images.length}'))),
-                  ]),
-              ]),
-            ),
+          if (images.isNotEmpty || video.isNotEmpty) PackGallery(video: video, images: images),
           const SizedBox(height: 12),
           card([
             Text('${p['nom']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p2gText)),
@@ -222,7 +213,6 @@ class PackDetailScreen extends StatelessWidget {
             card([const Text('Contenu du pack', style: TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text('${p['contenu_pack']}')]),
           if ('${p['description'] ?? ''}'.isNotEmpty)
             card([const Text('Description', style: TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text('${p['description']}')]),
-          if (video.isNotEmpty) OutlinedButton.icon(onPressed: () => _open(video), icon: const Icon(Icons.play_circle), label: const Text('Voir la vidéo')),
           OutlinedButton.icon(
             onPressed: () => _open('https://wa.me/?text=${Uri.encodeComponent('${p['nom']}\nhttps://prix2gros.fr/lien.php?type=pack&id=$id')}'),
             icon: const Icon(Icons.share),
@@ -329,8 +319,8 @@ class _PackCheckoutScreenState extends State<PackCheckoutScreen> {
   }
 
   Future<void> _confirm() async {
-    if (_nom.text.trim().isEmpty || _tel.text.trim().isEmpty || _adresse.text.trim().isEmpty) {
-      _snack(context, 'Nom, téléphone et adresse requis.');
+    if (_nom.text.trim().isEmpty || _tel.text.trim().isEmpty) {
+      _snack(context, 'Nom et téléphone requis.');
       return;
     }
     setState(() => _sending = true);
@@ -363,7 +353,7 @@ class _PackCheckoutScreenState extends State<PackCheckoutScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _field(_nom, 'Nom complet'),
         _field(_tel, 'Téléphone', TextInputType.phone),
-        _field(_adresse, 'Adresse de livraison'),
+        _field(_adresse, 'Adresse de livraison (facultatif)'),
         card([kv('Total', fcfa(widget.total), color: p2gRed)]),
         FilledButton(style: _red(), onPressed: _sending ? null : _confirm, child: Text(_sending ? 'Envoi…' : 'Valider la commande')),
       ]),

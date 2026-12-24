@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 
-/// Image du dernier produit consulté (carte « Historique » de l'accueil).
-final lastViewedImage = ValueNotifier<String?>(null);
+/// Dernier produit consulté (carte « Historique » de l'accueil).
+final lastViewed = ValueNotifier<({String image, double prix})?>(null);
 
 /// Session utilisateur (connexion), conservée sur le téléphone.
 class Session extends ChangeNotifier {

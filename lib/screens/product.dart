@@ -75,7 +75,7 @@ class _ProductScreenState extends State<ProductScreen> {
     try {
       final d = await Api.instance.product(widget.id);
       _d = d;
-      if (d.images.isNotEmpty) lastViewedImage.value = d.images.first;
+      if (d.images.isNotEmpty) lastViewed.value = (image: d.images.first, prix: d.base.prixAffiche);
       _simpleQty = d.base.commandeMinimum;
       final isVarT = d.typeProduit == 'variation_avec_transport';
       final hasAvion = d.expAvion > 0 || (isVarT && d.variations.any((v) => v.expAvion > 0));

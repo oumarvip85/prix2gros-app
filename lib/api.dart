@@ -226,8 +226,9 @@ class Api {
 
   Future<List<Product>> search(String q) async => _found((await _get('search.php', {'q': q}))['products']);
 
-  Future<List<String>> titleSuggestions(String q) async {
-    final l = (await _get('title_suggestions.php', {'q': q}))['titles'];
+  /// Mots-clés proposés pendant la saisie.
+  Future<List<String>> keywordSuggestions(String q) async {
+    final l = (await _get('title_suggestions.php', {'q': q}))['keywords'];
     return (l is List ? l : const []).map((e) => '$e').toList();
   }
 

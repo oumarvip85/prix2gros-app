@@ -25,6 +25,8 @@ class Prix2GrosApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: p2gRed, primary: p2gRed),
         appBarTheme: const AppBarTheme(centerTitle: false, backgroundColor: p2gRed, foregroundColor: Colors.white),
       ),
+      // Android 15 affiche l'application bord à bord : on réserve la place des boutons du téléphone.
+      builder: (context, child) => ColoredBox(color: Colors.white, child: SafeArea(top: false, child: child!)),
       home: const Shell(),
     );
   }

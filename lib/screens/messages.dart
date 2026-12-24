@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'auth.dart';
-import 'product.dart';
+import 'chat_links.dart';
 
 /// Messagerie avec le support (api/v1/messages.php).
 class MessagesScreen extends StatefulWidget {
@@ -88,6 +90,36 @@ class _MessagesScreenState extends State<MessagesScreen> {
     }
   }
 
+  /// Envoie des photos de la galerie (plusieurs possibles) ou de l'appareil photo.
+  Future<void> _sendImages() async {
+    final camera = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library), title: const Text('Galerie'), onTap: () => Navigator.pop(c, false)),
+          ListTile(leading: const Icon(Icons.photo_camera), title: const Text('Appareil photo'), onTap: () => Navigator.pop(c, true)),
+        ]),
+      ),
+    );
+    if (camera == null || !mounted) return;
+    try {
+      final picker = ImagePicker();
+      final files = camera
+          ? [await picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 80)].nonNulls.toList()
+          : await picker.pickMultiImage(maxWidth: 1600, imageQuality: 80);
+      if (files.isEmpty || !mounted) return;
+      setState(() => _sending = true);
+      for (final f in files) {
+        final r = await Api.instance.post('messages.php', {'action': 'send_image', 'image': base64Encode(await f.readAsBytes()), if (widget.clientId != null) 'user_id': widget.clientId});
+        if (mounted && r['message'] is Map) setState(() => _messages = [..._messages, r['message'] as Map]);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Widget _conversation(Map c) {
     final name = '${c['user_nom'] ?? c['nom'] ?? 'Client'}';
     final unread = int.tryParse('${c['unread_count']}') ?? 0;
@@ -111,23 +143,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final product = m['product'];
     Widget child;
     if (product is Map) {
-      child = Text('🛒 ${product['nom']}', style: TextStyle(color: mine ? Colors.white : p2gText, decoration: TextDecoration.underline));
+      child = ItemPreview(link: (pack: false, id: int.tryParse('${product['id']}') ?? 0), titre: '${product['nom']}');
     } else if (m['image_url'] != null) {
-      child = SizedBox(width: 200, height: 200, child: ProductImage(url: '${m['image_url']}', fit: BoxFit.contain));
+      final url = '${m['image_url']}';
+      child = GestureDetector(
+        onTap: () => showDialog<void>(context: context, builder: (c) => GestureDetector(onTap: () => Navigator.pop(c), child: InteractiveViewer(child: ProductImage(url: url, fit: BoxFit.contain)))),
+        child: SizedBox(width: 200, height: 200, child: ProductImage(url: url, fit: BoxFit.contain)),
+      );
     } else {
-      child = Text('${m['content'] ?? ''}', style: TextStyle(color: mine ? Colors.white : p2gText));
+      child = MessageText(text: '${m['content'] ?? ''}', mine: mine);
     }
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onTap: product is Map ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(id: (product['id'] as num).toInt(), title: '${product['nom']}'))) : null,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 280),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(color: mine ? p2gRed : Colors.white, borderRadius: BorderRadius.circular(14)),
-          child: child,
-        ),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: mine ? p2gRed : Colors.white, borderRadius: BorderRadius.circular(14)),
+        child: child,
       ),
     );
   }
@@ -174,8 +207,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ),
             Container(
               color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
               child: Row(children: [
+                IconButton(onPressed: _sending ? null : _sendImages, icon: const Icon(Icons.add_photo_alternate_outlined, color: p2gRed)),
                 Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Votre message', border: OutlineInputBorder(), isDense: true))),
                 IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send, color: p2gRed)),
               ]),

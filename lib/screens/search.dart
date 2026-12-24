@@ -8,7 +8,7 @@ import '../api.dart';
 import '../ui.dart';
 import 'list.dart';
 
-/// Recherche par texte (suggestions de titres) ou par photo.
+/// Recherche par texte (suggestions de mots-clés) ou par photo.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -19,7 +19,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final _ctl = TextEditingController();
   Timer? _debounce;
-  List<String> _titles = [];
+  List<String> _words = [];
   bool _analysing = false;
 
   @override
@@ -33,14 +33,14 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
     final t = v.trim();
     if (t.length < 2) {
-      setState(() => _titles = []);
+      setState(() => _words = []);
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final l = await Api.instance.titleSuggestions(t);
+        final l = await Api.instance.keywordSuggestions(t);
         // Ignore une réponse arrivée après une nouvelle saisie.
-        if (mounted && _ctl.text.trim() == t) setState(() => _titles = l);
+        if (mounted && _ctl.text.trim() == t) setState(() => _words = l);
       } catch (_) {}
     });
   }
@@ -111,13 +111,13 @@ class _SearchScreenState extends State<SearchScreen> {
         else
           Expanded(
             child: ListView(children: [
-              for (final t in _titles)
+              for (final t in _words)
                 Material(
                   color: Colors.white,
                   child: ListTile(
                     dense: true,
                     leading: const Icon(Icons.search, size: 18, color: p2gTextLight),
-                    title: Text(t, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    title: Text(t),
                     onTap: () {
                       _ctl.text = t;
                       _go(t);
