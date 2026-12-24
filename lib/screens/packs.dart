@@ -373,6 +373,13 @@ class PackPayButton extends StatefulWidget {
 class _PackPayButtonState extends State<PackPayButton> {
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Alerte l'administrateur à chaque arrivée sur le bouton Wave.
+    Api.instance.post('pay_intent.php', {'total': widget.total}).then((_) {}, onError: (_) {});
+  }
+
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
