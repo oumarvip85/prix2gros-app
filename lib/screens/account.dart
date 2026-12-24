@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'auth.dart';
+import 'orders.dart';
 
 /// Icône profil : ouvre la connexion, ou un petit menu de compte si on est connecté.
 Future<void> openAccount(BuildContext context) async {
@@ -32,6 +33,16 @@ Future<void> openAccount(BuildContext context) async {
             ),
           ]),
           const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.receipt_long_outlined, color: p2gText),
+            title: const Text('Mes commandes', style: TextStyle(fontWeight: FontWeight.w700, color: p2gText)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(c);
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen()));
+            },
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.logout, color: Color(0xFFD63031)),
