@@ -5,6 +5,7 @@ import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'auth.dart';
+import 'checkout.dart';
 
 const _border = Color(0xFFE9ECEF);
 const _shipLabels = {'avion': '✈️ Avion', 'bateau': '🚢 Bateau'};
@@ -279,7 +280,7 @@ class CartScreen extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: InkWell(
-                  onTap: () => _soon(context, 'Commande'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     decoration: BoxDecoration(color: p2gRed, borderRadius: BorderRadius.circular(12)),

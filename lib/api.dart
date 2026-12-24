@@ -161,6 +161,8 @@ class Api {
     return _decode(r);
   }
 
+  Future<Map<String, dynamic>> get(String path, [Map<String, String>? q]) => _get(path, q);
+
   Future<Map<String, dynamic>> post(String path, Map<String, Object?> body) async {
     final uri = Uri.parse('$apiBase/$path');
     final r = await _c.post(uri, headers: _headers, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
