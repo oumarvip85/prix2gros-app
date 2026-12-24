@@ -166,13 +166,6 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
-  void _alert(String title, String msg) {
-    showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(title: Text(title), content: Text(msg), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]),
-    );
-  }
-
   void _addToCart() {
     // Comme l'ancienne application : il faut être connecté pour ajouter au panier (connexion à venir).
     _needLogin('Vous devez être connecté pour ajouter des produits au panier.');
