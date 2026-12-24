@@ -40,6 +40,7 @@ jobs:
         run: |
           flutter create --org com --project-name prix2gros --platforms android .
           python3 tool/ci_setup.py
+          rm -f test/widget_test.dart
       - name: Clé de publication
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
