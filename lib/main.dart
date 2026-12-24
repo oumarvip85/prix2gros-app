@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/shell.dart';
+import 'screens/splash.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -27,7 +27,7 @@ class Prix2GrosApp extends StatelessWidget {
       ),
       // Android 15 affiche l'application bord à bord : on réserve la place des boutons du téléphone.
       builder: (context, child) => ColoredBox(color: Colors.white, child: SafeArea(top: false, child: child!)),
-      home: const Shell(),
+      home: const SplashScreen(),
     );
   }
 }
