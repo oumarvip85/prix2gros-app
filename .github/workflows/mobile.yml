@@ -63,7 +63,7 @@ jobs:
         run: |
           mkdir -p assets/brand
           for f in historique achat_groupe pack_pme logo_wave logo_orange logo_mtn logo_moov; do
-            curl -fsSL --retry 3 -o "assets/brand/$f.png" "https://prix2gros.fr/app-assets/$f.png"
+            curl -fsSL --connect-timeout 20 --max-time 90 --retry 6 --retry-delay 5 --retry-all-errors -o "assets/brand/$f.png" "https://prix2gros.fr/app-assets/$f.png"
           done
           sha256sum assets/brand/*.png
       - run: flutter pub get
