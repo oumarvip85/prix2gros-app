@@ -17,7 +17,7 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 3800));
+  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(seconds: 7));
   late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   bool _left = false;
 
@@ -60,7 +60,11 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     super.dispose();
   }
 
-  double _at(double from, double to, [Curve curve = Curves.easeOut]) => Interval(from, to, curve: curve).transform(_intro.value);
+  // Les apparitions gardent leur rythme (repères sur 3,8 s) alors que l'écran dure 7 s.
+  double _at(double from, double to, [Curve curve = Curves.easeOut]) => Interval(from * 3.8 / 7, to * 3.8 / 7, curve: curve).transform(_intro.value);
+
+  /// L'avion vole presque toute la durée.
+  double get _flight => const Interval(0.08, 0.97, curve: Curves.easeInOutSine).transform(_intro.value);
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +156,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   }
 
   Widget _slogan() {
-    final t = ((_intro.value - 0.4) / 0.6).clamp(0.0, 0.999);
+    final t = ((_intro.value - 0.22) / 0.78).clamp(0.0, 0.999);
     final s = _slogans[(t * _slogans.length).floor()];
     return Opacity(
       opacity: _at(0.4, 0.5),
@@ -174,9 +178,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   Widget _route() => LayoutBuilder(builder: (context, c) {
         final path = _arc(c.biggest);
         final m = path.computeMetrics().first;
-        final at = m.getTangentForOffset(m.length * _at(0.15, 0.95, Curves.easeInOut))!;
+        final at = m.getTangentForOffset(m.length * _flight)!;
         return Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: _RoutePainter(_at(0.15, 0.95, Curves.easeInOut)))),
+          Positioned.fill(child: CustomPaint(painter: _RoutePainter(_flight))),
           Positioned(
             left: at.position.dx - 15,
             top: at.position.dy - 15,
