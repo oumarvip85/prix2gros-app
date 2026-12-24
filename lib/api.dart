@@ -240,6 +240,15 @@ class Api {
     return _found(_decode(r)['products']);
   }
 
+  /// Catégories avec image (si le serveur en fournit une).
+  Future<List<({String nom, int nb, String? image})>> categoryCards() async {
+    final l = (await _get('categories.php'))['data'];
+    return (l is List ? l : const []).whereType<Map>().map((m) {
+      final img = m['image_url']?.toString();
+      return (nom: '${m['nom'] ?? ''}', nb: _int(m['nb_produits']), image: img == null || img.isEmpty ? null : img);
+    }).where((c) => c.nom.isNotEmpty).toList();
+  }
+
   Future<List<String>> categories() async {
     final b = await _get('categories.php');
     final d = b['data'];

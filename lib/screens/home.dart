@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import 'account.dart';
 import 'common.dart';
+import 'group_buy.dart';
 import 'my_lists.dart';
 import 'website.dart';
 import '../state.dart';
@@ -267,14 +268,13 @@ class _HomeScreenState extends State<HomeScreen> {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
         }),
         const SizedBox(width: 8),
-        card(_group, 'assets/brand/achat_groupe.png', 'Achats groupés', () => _soon('Achats groupés')),
+        card(_group, 'assets/brand/achat_groupe.png', 'Achats groupés', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupListScreen()))),
         const SizedBox(width: 8),
         card(_pack, 'assets/brand/pack_pme.png', 'Packs PME', () => widget.onGoTab(4)),
       ]),
     );
   }
 
-  void _soon(String what) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what : bientôt disponible dans la nouvelle version.')));
 
   Widget _section(String title, List<Product> items, double w, {bool mini = true, String? link}) => Container(
         color: Colors.white,

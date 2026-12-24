@@ -4,6 +4,7 @@ import '../api.dart';
 import '../ui.dart';
 import 'arrival.dart';
 import 'common.dart';
+import 'group_buy.dart';
 import 'layaway.dart';
 import 'packs.dart';
 import 'product.dart';
@@ -107,7 +108,7 @@ class MyGroupsScreen extends StatelessWidget {
     return LoadPage<List<Map>>(
       title: 'Mes achats groupés',
       load: () async => _maps((await Api.instance.get('group_buy.php', {'action': 'my_participations'}))['participations']),
-      build: (context, list, _) => [
+      build: (context, list, reload) => [
         if (list.isEmpty) emptyState(Icons.people_outline, 'Aucune participation', 'Vos participations aux achats groupés apparaîtront ici.'),
         for (final p in list)
           card([
@@ -119,6 +120,18 @@ class MyGroupsScreen extends StatelessWidget {
             kv('Expédition', p['shipping_method'] == 'avion' ? '✈️ Avion' : '🚢 Bateau'),
             kv('Montant', fcfa(asNum(p['montant_a_payer'])), color: p2gRed),
             kv('Groupe', '${p['quantite_actuelle']}/${p['objectif_participants']} participants'),
+            if (!(p['est_paye'] == true || p['est_paye'] == 1) && (DateTime.tryParse('${p['date_fin']}')?.isAfter(DateTime.now()) ?? true))
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B9EFF)),
+                  onPressed: () async {
+                    await payGroup(context, asNum(p['participant_id']).toInt());
+                    await reload();
+                  },
+                  child: const Text('Payer via Wave'),
+                ),
+              ),
           ]),
       ],
     );

@@ -265,6 +265,7 @@ class _ProductScreenState extends State<ProductScreen> {
           unite: p.unite,
           shipping: _shipping,
           variations: v.attrs,
+          variationId: v.id,
           isPromo: p.isPromo,
         );
         lines.add('$q × ${v.attrs.values.join(' / ')}');

@@ -96,8 +96,10 @@ class CartItem {
     this.shippingMethod,
     this.variations = const {},
     this.isPromo = false,
+    this.variationId,
   });
 
+  final int? variationId;
   final String cartKey;
   final int id;
   final String nom;
@@ -125,6 +127,7 @@ class CartItem {
         'shipping_method': shippingMethod,
         'variations': variations,
         'is_promo': isPromo,
+        if (variationId != null) 'variation_id': variationId,
       };
 
   static CartItem fromJson(Map<String, dynamic> j) {
@@ -144,6 +147,7 @@ class CartItem {
       shippingMethod: j['shipping_method']?.toString(),
       variations: vr,
       isPromo: j['is_promo'] == true,
+      variationId: (j['variation_id'] as num?)?.toInt(),
     );
   }
 }
@@ -204,6 +208,7 @@ class Cart extends ChangeNotifier {
     String? shipping,
     Map<String, String> variations = const {},
     bool isPromo = false,
+    int? variationId,
   }) async {
     final key = keyFor(id, shipping, variations);
     final i = items.indexWhere((e) => e.cartKey == key);
@@ -212,6 +217,7 @@ class Cart extends ChangeNotifier {
     } else {
       items.add(CartItem(
         cartKey: key,
+        variationId: variationId,
         id: id,
         nom: nom,
         prixProduit: prixProduit,

@@ -6,6 +6,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'auth.dart';
 import 'checkout.dart';
+import 'layaway_create.dart';
 
 const _border = Color(0xFFE9ECEF);
 const _shipLabels = {'avion': '✈️ Avion', 'bateau': '🚢 Bateau'};
@@ -220,8 +221,6 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  void _soon(BuildContext context, String what) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what : bientôt disponible dans la nouvelle version.')));
 
   Future<void> _share(BuildContext context) async {
     try {
@@ -257,7 +256,7 @@ class CartScreen extends StatelessWidget {
                     } else if (cart.total < 30000) {
                       _info(context, 'Montant insuffisant', "Le paiement échelonné est disponible uniquement pour les commandes d'au moins 30 000 F.");
                     } else {
-                      _soon(context, 'Paiement échelonné');
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayawayCreateScreen()));
                     }
                   },
                   child: Container(

@@ -137,7 +137,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           {
             'produit_id': i.id,
             'quantite': i.quantite,
-            'variation_id': null,
+            'variation_id': i.variationId,
             'variations': i.variations,
             'expedition': i.shippingMethod,
           },
