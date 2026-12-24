@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'push.dart';
 import 'screens/splash.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -18,6 +19,8 @@ class Prix2GrosApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Prix2Gros',
+      navigatorKey: navigatorKey,
+      scaffoldMessengerKey: messengerKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

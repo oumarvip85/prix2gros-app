@@ -3,6 +3,7 @@ import 'dart:ui' show PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../push.dart';
 import 'shell.dart';
 
 const _orange = Color(0xFFFF3901);
@@ -46,6 +47,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   void _leave() {
     if (_left || !mounted) return;
     _left = true;
+    startPush();
     Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 400),
       pageBuilder: (_, _, _) => const Shell(),

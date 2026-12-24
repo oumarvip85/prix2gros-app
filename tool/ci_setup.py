@@ -78,6 +78,41 @@ manifest.write_text(m)
 # Icône et écran de démarrage au logo P2G (remplacent ceux de Flutter).
 shutil.copytree("android_res", "android/app/src/main/res", dirs_exist_ok=True)
 
+# Notifications : canal « default » (celui envoyé par le serveur) et petite icône P2G.
+m = manifest.read_text()
+if "default_notification_icon" not in m:
+    meta = (
+        '<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_p2g"/>\n'
+        '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="default"/>\n'
+        '    </application>'
+    )
+    must("</application>" in m, "AndroidManifest : fin d'application introuvable")
+    m = m.replace("</application>", meta, 1)
+    m = m.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
+    manifest.write_text(m)
+
+activity = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+must(len(activity) == 1, "MainActivity.kt introuvable")
+package = re.search(r"^package\s+(\S+)", activity[0].read_text(), re.M).group(1)
+activity[0].write_text(f"""package {package}
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import android.os.Bundle
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity() {{
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+            val channel = NotificationChannel("default", "Commandes et promotions", NotificationManager.IMPORTANCE_HIGH)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }}
+    }}
+}}
+""")
+
 appid = re.search(r'applicationId\s*=\s*"([^"]+)"', g)
 must(appid is not None, "applicationId introuvable")
 print("applicationId =", appid.group(1))
