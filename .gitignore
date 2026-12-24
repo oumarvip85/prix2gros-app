@@ -5,7 +5,7 @@ build/
 pubspec.lock.bak
 android/
 ios/
-web/
+/web/
 *.jks
 key.properties
 local.properties
