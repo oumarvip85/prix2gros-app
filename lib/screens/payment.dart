@@ -41,6 +41,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String _selected = 'wave';
   bool _loading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Prévient l'administrateur qu'un client est sur la page de paiement.
+    Api.instance.post('pay_intent.php', {'total': widget.total}).then((_) {}, onError: (_) {});
+  }
+
   void _err(String title, String msg) {
     showDialog<void>(context: context, builder: (c) => AlertDialog(title: Text(title), content: Text(msg), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]));
   }
