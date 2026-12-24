@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
 import 'product.dart';
 
-/// Liste de produits paginée (accueil, catégorie ou résultats de recherche).
+/// Page d'accueil, reprise de l'ancienne application : bandeau, 3 raccourcis, sections horizontales, tous les produits.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.onGoTab});
+  final void Function(int tab) onGoTab;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -14,180 +17,287 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
-  final _searchCtl = TextEditingController();
-  final List<Product> _items = [];
-  List<String> _cats = [];
-  String? _cat;
-  String _query = '';
+  List<HomeBanner> _banners = [];
+  List<Product> _promos = [];
+  List<Product> _viewed = [];
+  List<Product> _recent = [];
+  final List<Product> _all = [];
+  final Set<int> _seen = {};
   int _page = 0;
   int _totalPages = 1;
   bool _loading = false;
+  bool _firstLoad = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _more();
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 800) _more();
     });
     _reload();
-    Api.instance.categories().then((c) {
-      if (mounted) setState(() => _cats = c);
-    }).catchError((_) {});
   }
 
   @override
   void dispose() {
     _scroll.dispose();
-    _searchCtl.dispose();
     super.dispose();
+  }
+
+  Future<T> _safe<T>(Future<T> f, T fallback) async {
+    try {
+      return await f;
+    } catch (_) {
+      return fallback;
+    }
   }
 
   Future<void> _reload() async {
     setState(() {
-      _items.clear();
+      _all.clear();
+      _seen.clear();
       _page = 0;
       _totalPages = 1;
       _error = null;
+    });
+    final api = Api.instance;
+    final r = await Future.wait([
+      _safe(api.banners(), <HomeBanner>[]),
+      _safe(api.products(promo: true, limit: 12, tri: 'promo').then((p) => p.items), <Product>[]),
+      _safe(api.products(tri: 'most_viewed', limit: 12).then((p) => p.items), <Product>[]),
+      _safe(api.products(tri: 'recent', limit: 12).then((p) => p.items), <Product>[]),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _banners = r[0] as List<HomeBanner>;
+      _promos = r[1] as List<Product>;
+      _viewed = r[2] as List<Product>;
+      _recent = r[3] as List<Product>;
+      _firstLoad = false;
     });
     await _more();
   }
 
   Future<void> _more() async {
-    if (_loading) return;
-    if (_query.isNotEmpty) {
-      if (_page > 0) return; // la recherche renvoie tout d'un coup
-    } else if (_page >= _totalPages) {
-      return;
-    }
+    if (_loading || _page >= _totalPages) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      if (_query.isNotEmpty) {
-        final r = await Api.instance.search(_query);
-        _items.addAll(r);
-        _page = 1;
-        _totalPages = 1;
-      } else {
-        final r = await Api.instance.products(page: _page + 1, categorie: _cat);
-        _items.addAll(r.items);
-        _page = r.page;
-        _totalPages = r.totalPages;
+      final r = await Api.instance.products(page: _page + 1, tri: 'aleatoire');
+      for (final p in r.items) {
+        if (_seen.add(p.id)) _all.add(p);
       }
+      _page = r.page;
+      _totalPages = r.totalPages;
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  void _submitSearch(String q) {
-    _query = q.trim();
-    _cat = null;
-    _reload();
-  }
-
-  void _pickCat(String? c) {
-    _searchCtl.clear();
-    _query = '';
-    _cat = c;
-    _reload();
-  }
+  void _open(int id) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(id: id)));
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 12,
-        title: TextField(
-          controller: _searchCtl,
-          textInputAction: TextInputAction.search,
-          onSubmitted: _submitSearch,
-          decoration: InputDecoration(
-            hintText: 'Rechercher un produit',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(icon: const Icon(Icons.close), onPressed: () => _pickCat(null)),
-            filled: true,
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          if (_cats.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                children: [
-                  _chip('Tout', _cat == null && _query.isEmpty, () => _pickCat(null)),
-                  for (final c in _cats) _chip(c, _cat == c, () => _pickCat(c)),
+      backgroundColor: p2gBg,
+      appBar: redBar('Prix2Gros', actions: [
+        IconButton(icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28), onPressed: () => widget.onGoTab(5)),
+        IconButton(icon: const Icon(Icons.account_circle, color: Colors.white, size: 30), onPressed: () {}),
+        const SizedBox(width: 6),
+      ]),
+      body: _firstLoad
+          ? const Center(child: CircularProgressIndicator(color: p2gRed))
+          : RefreshIndicator(
+              color: p2gRed,
+              onRefresh: _reload,
+              child: CustomScrollView(
+                controller: _scroll,
+                slivers: [
+                  if (_banners.isNotEmpty) SliverToBoxAdapter(child: HeroSlider(banners: _banners, onOpen: _open)),
+                  SliverToBoxAdapter(child: _features()),
+                  if (_promos.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Promotions', _promos, 155, mini: false, link: 'Voir tout →')),
+                  if (_viewed.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Produits les plus visités', _viewed, 110)),
+                  if (_recent.isNotEmpty) SliverToBoxAdapter(child: _section('🆕 Nouveaux produits', _recent, 110, link: 'Voir plus →')),
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text('🛒 Tous les produits', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p2gText)),
+                        Text('Ordre aléatoire', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: p2gTextLight)),
+                      ]),
+                    ),
+                  ),
+                  SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 2,
+                      crossAxisSpacing: 2,
+                      childAspectRatio: 0.72,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (c, i) => ProductCard(p: _all[i], onTap: () => _open(_all[i].id)),
+                      childCount: _all.length,
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: _loading
+                            ? const CircularProgressIndicator(color: p2gRed)
+                            : _error != null
+                                ? TextButton(onPressed: _more, child: Text('$_error. Réessayer'))
+                                : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-          Expanded(child: _body()),
-        ],
-      ),
     );
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onTap()),
-      );
-
-  Widget _body() {
-    if (_items.isEmpty && _loading) return const Center(child: CircularProgressIndicator());
-    if (_items.isEmpty && _error != null) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!),
-          const SizedBox(height: 8),
-          FilledButton(onPressed: _reload, child: const Text('Réessayer')),
-        ]),
-      );
-    }
-    if (_items.isEmpty) return const Center(child: Text('Aucun produit trouvé.'));
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: CustomScrollView(
-        controller: _scroll,
-        slivers: [
-          SliverPadding(
+  Widget _features() {
+    Widget card(String asset, String label, VoidCallback onTap) => Expanded(
+          child: Padding(
             padding: const EdgeInsets.all(8),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.66,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (c, i) => ProductCard(
-                  p: _items[i],
-                  onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ProductScreen(id: _items[i].id))),
+            child: Material(
+              color: Colors.white,
+              elevation: 2,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+                  child: Column(
+                    children: [
+                      Image.asset(asset, height: 80, fit: BoxFit.contain),
+                      const SizedBox(height: 10),
+                      Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333))),
+                    ],
+                  ),
                 ),
-                childCount: _items.length,
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: _loading
-                    ? const CircularProgressIndicator()
-                    : _error != null
-                        ? TextButton(onPressed: _more, child: Text('$_error. Réessayer'))
-                        : const SizedBox.shrink(),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+      child: Row(children: [
+        card('assets/brand/historique.png', 'Historique', () => _soon('Historique')),
+        card('assets/brand/achat_groupe.png', 'Achats Groupés', () => _soon('Achats groupés')),
+        card('assets/brand/pack_pme.png', 'Packs PME', () => widget.onGoTab(4)),
+      ]),
+    );
+  }
+
+  void _soon(String what) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what : bientôt disponible dans la nouvelle version.')));
+
+  Widget _section(String title, List<Product> items, double w, {bool mini = true, String? link}) => Container(
+        color: Colors.white,
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.only(top: 14, bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p2gText)),
+                if (link != null) Text(link, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p2gRed)),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: mini ? 170 : 250,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 2),
+                itemBuilder: (c, i) => SizedBox(width: w, child: ProductCard(p: items[i], mini: mini, onTap: () => _open(items[i].id))),
               ),
             ),
+          ],
+        ),
+      );
+}
+
+/// Bandeau défilant des bannières (changement automatique toutes les 4 secondes).
+class HeroSlider extends StatefulWidget {
+  const HeroSlider({super.key, required this.banners, required this.onOpen});
+  final List<HomeBanner> banners;
+  final void Function(int productId) onOpen;
+
+  @override
+  State<HeroSlider> createState() => _HeroSliderState();
+}
+
+class _HeroSliderState extends State<HeroSlider> {
+  final _ctl = PageController();
+  Timer? _timer;
+  int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || widget.banners.length < 2 || !_ctl.hasClients) return;
+      _ctl.animateToPage((_i + 1) % widget.banners.length, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.of(context).size.width * 0.42;
+    return SizedBox(
+      height: h,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _ctl,
+            itemCount: widget.banners.length,
+            onPageChanged: (i) => setState(() => _i = i),
+            itemBuilder: (c, i) {
+              final b = widget.banners[i];
+              return GestureDetector(
+                onTap: () {
+                  final id = b.productId;
+                  if (id != null) widget.onOpen(id);
+                },
+                child: Image.network(b.url, fit: BoxFit.cover, width: double.infinity, errorBuilder: (c, e, s) => const ColoredBox(color: Color(0xFFEEEEEE))),
+              );
+            },
           ),
+          if (widget.banners.length > 1)
+            Positioned(
+              bottom: 8,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < widget.banners.length; i++)
+                    Container(
+                      width: i == _i ? 18 : 7,
+                      height: 7,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: i == _i ? p2gRed : const Color(0x99FFFFFF)),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

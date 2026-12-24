@@ -18,7 +18,7 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Produit')),
+      appBar: redBar('Produit', back: true),
       body: FutureBuilder<ProductDetail>(
         future: _f,
         builder: (c, s) {
@@ -62,7 +62,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     width: 7,
                     height: 7,
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: i == _img ? p2gOrange : Colors.grey.shade300),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: i == _img ? p2gRed : Colors.grey.shade300),
                   ),
               ],
             ),
@@ -75,13 +75,13 @@ class _ProductScreenState extends State<ProductScreen> {
               Text(p.nom, style: t.titleMedium),
               const SizedBox(height: 8),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fcfa(p.prixAffiche), style: t.headlineSmall?.copyWith(color: p2gOrange, fontWeight: FontWeight.w800)),
+                Text(fcfa(p.prixAffiche), style: t.headlineSmall?.copyWith(color: p2gRed, fontWeight: FontWeight.w800)),
                 const SizedBox(width: 8),
                 if (p.prixOriginal != null && p.prixOriginal! > p.prixAffiche)
                   Text(fcfa(p.prixOriginal!), style: t.bodyMedium?.copyWith(decoration: TextDecoration.lineThrough, color: Colors.grey)),
                 if (p.discount > 0) ...[
                   const SizedBox(width: 8),
-                  Text('-${p.discount}%', style: t.bodyMedium?.copyWith(color: p2gOrange, fontWeight: FontWeight.w700)),
+                  Text('-${p.discount}%', style: t.bodyMedium?.copyWith(color: p2gRed, fontWeight: FontWeight.w700)),
                 ],
               ]),
               const SizedBox(height: 4),

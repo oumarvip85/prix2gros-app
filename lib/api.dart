@@ -5,6 +5,24 @@ import 'package:http/http.dart' as http;
 /// Adresse de l'API (même serveur que l'application actuelle).
 const String apiBase = String.fromEnvironment('API_BASE', defaultValue: 'https://prix2gros.fr/api/v1');
 
+class HomeBanner {
+  HomeBanner({required this.id, required this.titre, required this.url, this.lien, this.groupe = '', this.video = false});
+  final int id;
+  final String titre;
+  final String url;
+  final String? lien;
+  final String groupe;
+  final bool video;
+
+  /// Identifiant produit contenu dans le lien (produit_detail.php?id=123 ou /produit/123).
+  int? get productId {
+    final l = lien ?? '';
+    final m = RegExp(r'produit_detail\.php.*[?&]id=(\d+)', caseSensitive: false).firstMatch(l) ??
+        RegExp(r'/produit/(\d+)', caseSensitive: false).firstMatch(l);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+}
+
 class Product {
   Product({
     required this.id,
@@ -17,6 +35,7 @@ class Product {
     this.stock = 0,
     this.unite,
     this.commandeMinimum = 1,
+    this.isPromo = false,
   });
 
   final int id;
@@ -29,6 +48,7 @@ class Product {
   final int stock;
   final String? unite;
   final int commandeMinimum;
+  final bool isPromo;
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
         id: _int(j['id']),
@@ -41,6 +61,7 @@ class Product {
         stock: _int(j['stock']),
         unite: j['unite_commande']?.toString(),
         commandeMinimum: _int(j['commande_minimum'], 1),
+        isPromo: j['is_promo'] == true || j['is_promo'] == 1 || j['is_promo'] == '1',
       );
 }
 
@@ -98,14 +119,32 @@ class Api {
   List<Product> _list(Object? raw) =>
       (raw is List ? raw : const []).whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
 
-  Future<ProductPage> products({int page = 1, String? categorie, String tri = 'recent', int limit = 20}) async {
+  Future<ProductPage> products({int page = 1, String? categorie, String tri = 'recent', int limit = 20, bool promo = false}) async {
     final b = await _get('products.php', {
       'page': '$page',
       'limit': '$limit',
       'tri': tri,
+      if (promo) 'promo': '1',
       if (categorie != null && categorie.isNotEmpty) 'categorie': categorie,
     });
     return ProductPage(_list(b['data']), _int(b['page'], page), _int(b['total_pages'], 1));
+  }
+
+  Future<List<HomeBanner>> banners() async {
+    final b = await _get('banners.php');
+    final d = b['banners'] ?? b['data'];
+    return (d is List ? d : const [])
+        .whereType<Map<String, dynamic>>()
+        .map((m) => HomeBanner(
+              id: _int(m['id']),
+              titre: (m['titre'] ?? '').toString(),
+              url: (m['media_url'] ?? m['image_url'] ?? '').toString(),
+              lien: m['lien']?.toString(),
+              groupe: (m['groupe'] ?? '').toString(),
+              video: (m['media_type'] ?? '') == 'video',
+            ))
+        .where((x) => x.url.isNotEmpty && !x.video)
+        .toList();
   }
 
   Future<List<Product>> search(String q) async {

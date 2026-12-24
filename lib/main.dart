@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/home.dart';
+import 'screens/shell.dart';
 import 'ui.dart';
 
 void main() {
@@ -18,10 +18,11 @@ class Prix2GrosApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: p2gOrange),
-        appBarTheme: const AppBarTheme(centerTitle: false),
+        scaffoldBackgroundColor: p2gBg,
+        colorScheme: ColorScheme.fromSeed(seedColor: p2gRed, primary: p2gRed),
+        appBarTheme: const AppBarTheme(centerTitle: false, backgroundColor: p2gRed, foregroundColor: Colors.white),
       ),
-      home: const HomeScreen(),
+      home: const Shell(),
     );
   }
 }

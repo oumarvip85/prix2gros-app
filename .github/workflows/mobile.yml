@@ -59,6 +59,13 @@ jobs:
           cat "$RUNNER_TEMP/fingerprints.txt"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
           chmod 600 android/key.properties
+      - name: Images de l'ancienne application
+        run: |
+          mkdir -p assets/brand
+          for f in historique achat_groupe pack_pme logo_wave logo_orange logo_mtn logo_moov; do
+            curl -fsSL --retry 3 -o "assets/brand/$f.png" "https://prix2gros.fr/app-assets/$f.png"
+          done
+          sha256sum assets/brand/*.png
       - run: flutter pub get
       - name: Analyse du code
         run: |
