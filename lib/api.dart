@@ -211,11 +211,32 @@ class Api {
         .toList();
   }
 
-  Future<List<Product>> search(String q) async {
-    final b = await _get('search.php', {'q': q});
-    final d = b['data'];
-    if (d is Map) return _list(d['produits'] ?? d['products'] ?? d['results'] ?? d['items']);
-    return _list(d ?? b['results'] ?? b['products']);
+  /// search.php et image_search.php n'envoient pas tous les champs des listes : on les complète.
+  List<Product> _found(Object? raw) => (raw is List ? raw : const []).whereType<Map<String, dynamic>>().map((m) {
+        final prix = _dbl(m['prix']);
+        final reduit = _dbl(m['prix_reduit']);
+        final promo = reduit > 0 && reduit < prix;
+        return Product.fromJson({
+          ...m,
+          'prix_affiche': m['prix_affiche'] ?? (promo ? reduit : prix),
+          'prix_original': m['prix_original'] ?? (promo ? prix : null),
+          'stock': m['stock'] ?? 99,
+        });
+      }).toList();
+
+  Future<List<Product>> search(String q) async => _found((await _get('search.php', {'q': q}))['products']);
+
+  Future<List<String>> titleSuggestions(String q) async {
+    final l = (await _get('title_suggestions.php', {'q': q}))['titles'];
+    return (l is List ? l : const []).map((e) => '$e').toList();
+  }
+
+  /// Recherche par photo (analyse par Claude côté serveur, jusqu'à 60 s).
+  Future<List<Product>> imageSearch(String base64, String mime) async {
+    final r = await _c
+        .post(Uri.parse('$apiBase/image_search.php'), headers: _headers, body: jsonEncode({'image': base64, 'mime': mime}))
+        .timeout(const Duration(seconds: 60));
+    return _found(_decode(r)['products']);
   }
 
   Future<List<String>> categories() async {

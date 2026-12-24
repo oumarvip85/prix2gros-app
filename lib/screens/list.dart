@@ -6,10 +6,13 @@ import 'product.dart';
 
 /// Liste de produits d'une catégorie (pagination) ou résultats d'une recherche.
 class ProductListScreen extends StatefulWidget {
-  const ProductListScreen({super.key, this.categorie, this.query, required this.title});
+  const ProductListScreen({super.key, this.categorie, this.query, this.results, required this.title});
   final String? categorie;
   final String? query;
   final String title;
+
+  /// Résultats déjà obtenus (recherche par photo).
+  final List<Product>? results;
 
   @override
   State<ProductListScreen> createState() => _ProductListScreenState();
@@ -29,6 +32,12 @@ class _ProductListScreenState extends State<ProductListScreen> {
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 800) _more();
     });
+    final r = widget.results;
+    if (r != null) {
+      _items.addAll(r);
+      _page = 1;
+      return;
+    }
     _more();
   }
 
@@ -39,7 +48,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
   }
 
   Future<void> _more() async {
-    if (_loading) return;
+    if (_loading || widget.results != null) return;
     final isSearch = widget.query != null;
     if (isSearch ? _page > 0 : _page >= _totalPages) return;
     setState(() {

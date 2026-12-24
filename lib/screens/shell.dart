@@ -6,8 +6,8 @@ import 'cart.dart';
 import 'categories.dart';
 import 'home.dart';
 import 'messages.dart';
+import 'packs.dart';
 import 'search.dart';
-import 'soon.dart';
 
 /// Barre de navigation du bas, comme l'ancienne application : Accueil, Catégories, Recherche, Panier, Packs, Messages.
 class Shell extends StatefulWidget {
@@ -48,7 +48,7 @@ class _ShellState extends State<Shell> {
       const CategoriesScreen(),
       const SearchScreen(),
       CartScreen(onGoHome: () => _go(0)),
-      const SoonScreen(title: 'Packs PME', icon: Icons.inventory_2_outlined),
+      const PacksScreen(),
       if (_tab == 5) const MessagesScreen(back: false, key: ValueKey('msg-on')) else const SizedBox.shrink(),
     ];
     return Scaffold(

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'my_lists.dart';
 import 'order_success.dart';
 
 const _pollEvery = Duration(seconds: 3);
@@ -13,7 +14,8 @@ const _maxPolls = 200; // 10 minutes
 
 /// Attente du paiement Wave : ouvre Wave puis vérifie le paiement toutes les 3 secondes.
 class WaveWaitingScreen extends StatefulWidget {
-  const WaveWaitingScreen({super.key, required this.commandeId, required this.checkoutId, this.launchUrl, required this.reference, required this.total});
+  const WaveWaitingScreen({super.key, required this.commandeId, required this.checkoutId, this.launchUrl, required this.reference, required this.total, this.isPack = false});
+  final bool isPack;
   final int commandeId;
   final String checkoutId;
   final String? launchUrl;
@@ -78,12 +80,15 @@ class _WaveWaitingScreenState extends State<WaveWaitingScreen> with WidgetsBindi
       final ps = r['payment_status'];
       final cs = r['checkout_status'];
       if (ps == 'succeeded' && cs == 'complete') {
-        await Cart.instance.clear();
+        if (!widget.isPack) await Cart.instance.clear();
         if (!mounted) return;
         setState(() => _status = 'success');
         await Future<void>.delayed(const Duration(milliseconds: 1200));
         if (!mounted) return;
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => OrderSuccessScreen(commandeId: widget.commandeId, reference: widget.reference, total: widget.total)));
+        Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => widget.isPack
+                ? PackOrderScreen(id: widget.commandeId)
+                : OrderSuccessScreen(commandeId: widget.commandeId, reference: widget.reference, total: widget.total)));
         return;
       } else if (cs == 'expired' || ps == 'cancelled') {
         setState(() {
@@ -114,7 +119,7 @@ class _WaveWaitingScreenState extends State<WaveWaitingScreen> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    final ref = widget.reference.isNotEmpty ? widget.reference : '#${widget.commandeId.toString().padLeft(6, '0')}';
+    final ref = widget.reference.isNotEmpty ? widget.reference : '#${widget.isPack ? 'PACK-' : ''}${widget.commandeId.toString().padLeft(6, '0')}';
     if (_status == 'success') {
       return Scaffold(
         backgroundColor: const Color(0xFFE8FAF0),
@@ -192,11 +197,11 @@ class _WaveWaitingScreenState extends State<WaveWaitingScreen> with WidgetsBindi
               onPressed: failed
                   ? () {
                       _timer?.cancel();
-                      shellTab.value = 3;
+                      shellTab.value = widget.isPack ? 4 : 3;
                       Navigator.of(context).popUntil((r) => r.isFirst);
                     }
                   : _home,
-              child: Text(failed ? 'Retourner au panier' : "Annuler et retourner à l'accueil", style: const TextStyle(color: p2gTextLight)),
+              child: Text(failed ? widget.isPack ? 'Retourner aux packs' : 'Retourner au panier' : "Annuler et retourner à l'accueil", style: const TextStyle(color: p2gTextLight)),
             ),
           ]),
         ),

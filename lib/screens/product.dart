@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'messages.dart';
 import 'auth.dart';
 
 const _badgeColors = [Color(0xFFF42906), Color(0xFFE67E22), Color(0xFF2ECC71), Color(0xFF3498DB), Color(0xFF9B59B6), Color(0xFF1ABC9C), Color(0xFFE74C3C)];
@@ -74,6 +75,7 @@ class _ProductScreenState extends State<ProductScreen> {
     try {
       final d = await Api.instance.product(widget.id);
       _d = d;
+      if (d.images.isNotEmpty) lastViewedImage.value = d.images.first;
       _simpleQty = d.base.commandeMinimum;
       final isVarT = d.typeProduit == 'variation_avec_transport';
       final hasAvion = d.expAvion > 0 || (isVarT && d.variations.any((v) => v.expAvion > 0));
@@ -156,6 +158,16 @@ class _ProductScreenState extends State<ProductScreen> {
   void _setVarQty(int id, int q, int max) => setState(() => _varQtys[id] = q.clamp(0, max));
 
   bool _favorite = false;
+
+  Future<void> _shareToChat() async {
+    if (!Session.instance.isLoggedIn) return _needLogin('Connectez-vous pour envoyer ce produit dans la messagerie.');
+    try {
+      await Api.instance.post('messages.php', {'action': 'share_product', 'product_id': widget.id});
+      if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen(back: true)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Envoi impossible. Réessayez.')));
+    }
+  }
 
   Future<void> _loadFavorite() async {
     if (!Session.instance.isLoggedIn) return;
@@ -818,7 +830,7 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
               const SizedBox(width: 10),
               InkWell(
-                onTap: () => _needLogin('Connectez-vous pour envoyer ce produit dans la messagerie.'),
+                onTap: _shareToChat,
                 child: Container(
                   width: 50,
                   height: 50,

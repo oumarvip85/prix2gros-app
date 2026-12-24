@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import 'account.dart';
+import 'my_lists.dart';
 import 'website.dart';
 import '../state.dart';
 import '../ui.dart';
@@ -38,11 +39,25 @@ class _HomeScreenState extends State<HomeScreen> {
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 800) _more();
     });
+    Session.instance.addListener(_loadLastViewed);
+    _loadLastViewed();
     _reload();
+  }
+
+  Future<void> _loadLastViewed() async {
+    if (!Session.instance.isLoggedIn) {
+      lastViewedImage.value = null;
+      return;
+    }
+    try {
+      final l = (await Api.instance.get('account.php', {'action': 'history'}))['data'];
+      if (l is List && l.isNotEmpty) lastViewedImage.value = (l.first as Map)['image_url']?.toString();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    Session.instance.removeListener(_loadLastViewed);
     _scroll.dispose();
     super.dispose();
   }
@@ -107,7 +122,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: p2gBg,
       appBar: redBar('Prix2Gros', actions: [
-        IconButton(icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28), onPressed: () => widget.onGoTab(5)),
+        IconButton(icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28), onPressed: () {
+          if (!Session.instance.isLoggedIn) {
+            openAccount(context);
+            return;
+          }
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+        }),
         IconButton(icon: const Icon(Icons.account_circle, color: Colors.white, size: 30), onPressed: () => openAccount(context)),
         const SizedBox(width: 6),
       ]),
@@ -164,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _features() {
-    Widget card(String asset, String label, VoidCallback onTap) => Expanded(
+    Widget card(Widget picture, String label, VoidCallback onTap) => Expanded(
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Material(
@@ -178,9 +199,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
                   child: Column(
                     children: [
-                      Image.asset(asset, height: 80, fit: BoxFit.contain),
+                      SizedBox(height: 80, child: picture),
                       const SizedBox(height: 10),
-                      Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333))),
+                      if (label.contains(' '))
+                        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333)))
+                      else
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF333333)))),
                     ],
                   ),
                 ),
@@ -191,15 +215,22 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
       child: Row(children: [
-        card('assets/brand/historique.png', 'Historique', () {
+        card(
+            ValueListenableBuilder<String?>(
+              valueListenable: lastViewedImage,
+              builder: (_, url, __) => url == null || url.isEmpty
+                  ? Image.asset('assets/brand/historique.png', fit: BoxFit.contain)
+                  : ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(aspectRatio: 1, child: ProductImage(url: url))),
+            ),
+            'Historique', () {
           if (!Session.instance.isLoggedIn) {
             openAccount(context);
             return;
           }
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
         }),
-        card('assets/brand/achat_groupe.png', 'Achats Groupés', () => _soon('Achats groupés')),
-        card('assets/brand/pack_pme.png', 'Packs PME', () => widget.onGoTab(4)),
+        card(Image.asset('assets/brand/achat_groupe.png', fit: BoxFit.contain), 'Achats Groupés', () => _soon('Achats groupés')),
+        card(Image.asset('assets/brand/pack_pme.png', fit: BoxFit.contain), 'Packs PME', () => widget.onGoTab(4)),
       ]),
     );
   }

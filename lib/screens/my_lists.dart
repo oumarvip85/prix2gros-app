@@ -5,6 +5,7 @@ import '../ui.dart';
 import 'arrival.dart';
 import 'common.dart';
 import 'layaway.dart';
+import 'packs.dart';
 import 'product.dart';
 
 List<Map> _maps(Object? v) => (v is List ? v : const []).whereType<Map>().toList();
@@ -78,6 +79,7 @@ class PackOrderScreen extends StatelessWidget {
             kv('Total', fcfa(asNum(i['total']))),
           ]),
         card([kv('Total', fcfa(asNum(o['total'])), color: p2gRed)]),
+        if ('${o['statut']}'.toLowerCase() == 'en_attente') PackPayButton(id: id, total: asNum(o['total'])),
       ],
     );
   }
