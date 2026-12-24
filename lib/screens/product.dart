@@ -361,7 +361,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 color: const Color(0x73000000),
                 shape: const CircleBorder(),
                 child: IconButton(
-                  icon: const Icon(_favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white, size: 26),
+                  icon: Icon(_favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white, size: 26),
                   onPressed: _toggleFavorite,
                 ),
               ),
