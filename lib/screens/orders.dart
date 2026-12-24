@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import 'arrival.dart';
 import 'product.dart';
 
 class _Cfg {
@@ -39,20 +40,6 @@ String _date(dynamic s) {
 }
 
 double _num(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
-
-/// Texte d'arrivée estimée du colis (date réelle si renseignée, sinon estimation).
-String? _arrival(Map o) {
-  final real = o['date_arrivee_colis']?.toString() ?? '';
-  if (real.isNotEmpty) return 'Arrivée du colis : ${_date(real)}';
-  final exp = o['expedition']?.toString() ?? '';
-  final start = DateTime.tryParse('${o['date']}');
-  if (exp.isEmpty || start == null) return null;
-  final days = exp.contains('avion') ? 25 : 70;
-  final end = start.add(Duration(days: days));
-  final left = end.difference(DateTime.now()).inDays;
-  final when = left > 0 ? 'dans environ $left j' : 'imminente';
-  return 'Arrivée estimée : ${_date(end.toIso8601String())} ($when)';
-}
 
 /// Liste « Mes commandes » (commandes payées).
 class MyOrdersScreen extends StatefulWidget {
@@ -147,7 +134,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         ),
       );
     }
-    return Scaffold(backgroundColor: p2gBg, appBar: redBar('Mes commandes'), body: body);
+    return Scaffold(backgroundColor: p2gBg, appBar: redBar('Mes commandes', back: true), body: body);
   }
 
   Widget _center(IconData ic, String t, String m, {bool retry = false}) => Center(
@@ -168,7 +155,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     final cfg = _cfg(o['statut']?.toString(), o['type']?.toString());
     final items = o['items'] is List ? (o['items'] as List).whereType<Map>().toList() : <Map>[];
     final nb = (o['nb_articles'] as num?)?.toInt() ?? items.length;
-    final arr = _arrival(o);
+    final shipped = '${o['expedition'] ?? ''}'.isNotEmpty || '${o['date_arrivee_colis'] ?? ''}'.isNotEmpty;
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailScreen(order: o))),
       child: Container(
@@ -186,14 +173,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             const SizedBox(height: 6),
             Text(items.map((e) => e['nom'] ?? e['nom_produit'] ?? '').join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: p2gTextLight, fontStyle: FontStyle.italic)),
           ],
-          if (arr != null) ...[
+          if (shipped) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(color: const Color(0xFFEAF4FB), borderRadius: BorderRadius.circular(10)),
-              child: Text(arr, style: const TextStyle(fontSize: 12, color: Color(0xFF2980B9))),
-            ),
+            ArrivalCard(compact: true, status: o['statut_commande'], start: o['date'], real: o['date_arrivee_colis'], method: o['expedition'], layaway: o['type'] == 'layaway'),
           ],
           const Divider(height: 22, color: Color(0xFFE9ECEF)),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -248,11 +230,11 @@ class OrderDetailScreen extends StatelessWidget {
     final items = o['items'] is List ? (o['items'] as List).whereType<Map>().toList() : <Map>[];
     final nb = (o['nb_articles'] as num?)?.toInt() ?? items.length;
     final exp = o['expedition']?.toString() ?? '';
-    final arr = _arrival(o);
+    final shipped = '${o['expedition'] ?? ''}'.isNotEmpty || '${o['date_arrivee_colis'] ?? ''}'.isNotEmpty;
     final dest = [o['ville'], o['pays']].where((e) => e != null && '$e'.isNotEmpty).join(', ');
     return Scaffold(
       backgroundColor: p2gBg,
-      appBar: redBar('Commande #${o['reference']}'),
+      appBar: redBar('Commande #${o['reference']}', back: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
           padding: const EdgeInsets.all(16),
@@ -269,13 +251,10 @@ class OrderDetailScreen extends StatelessWidget {
             ),
           ]),
         ),
-        if (arr != null)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFFEAF4FB), borderRadius: BorderRadius.circular(14)),
-            child: Text(arr, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2980B9))),
+        if (shipped)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: ArrivalCard(status: o['statut_commande'], start: o['date'], real: o['date_arrivee_colis'], method: exp, layaway: lay),
           ),
         _box('Résumé', [
           _row('Référence', '#${o['reference']}'),

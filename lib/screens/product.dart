@@ -50,6 +50,7 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   void initState() {
     super.initState();
+    _loadFavorite();
     Session.instance.addListener(_rebuild);
     _load();
   }
@@ -153,6 +154,29 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   void _setVarQty(int id, int q, int max) => setState(() => _varQtys[id] = q.clamp(0, max));
+
+  bool _favorite = false;
+
+  Future<void> _loadFavorite() async {
+    if (!Session.instance.isLoggedIn) return;
+    // Alimente l'historique du compte (ignoré en cas d'échec).
+    Api.instance.post('account.php?action=view', {'produit_id': widget.id}).catchError((_) => <String, dynamic>{});
+    try {
+      final r = await Api.instance.get('favorites.php');
+      final found = (r['data'] as List).any((e) => e is Map && '${e['id']}' == '${widget.id}');
+      if (mounted) setState(() => _favorite = found);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (!Session.instance.isLoggedIn) return _needLogin('Connectez-vous pour ajouter des favoris.');
+    try {
+      final r = await Api.instance.post('favorites.php', {'produit_id': widget.id});
+      if (mounted) setState(() => _favorite = r['is_favorite'] == true);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Favori non enregistré. Réessayez.')));
+    }
+  }
 
   void _needLogin(String msg) {
     if (Session.instance.isLoggedIn) {
@@ -337,8 +361,8 @@ class _ProductScreenState extends State<ProductScreen> {
                 color: const Color(0x73000000),
                 shape: const CircleBorder(),
                 child: IconButton(
-                  icon: const Icon(Icons.favorite_border, color: Colors.white, size: 26),
-                  onPressed: () => _needLogin('Connectez-vous pour ajouter des favoris.'),
+                  icon: const Icon(_favorite ? Icons.favorite : Icons.favorite_border, color: Colors.white, size: 26),
+                  onPressed: _toggleFavorite,
                 ),
               ),
             ),
@@ -774,8 +798,8 @@ class _ProductScreenState extends State<ProductScreen> {
             const SizedBox(height: 10),
             Row(children: [
               InkWell(
-                onTap: () => _needLogin('Connectez-vous pour ajouter des favoris.'),
-                child: Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFF3F0), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.favorite_border, color: p2gTextLight)),
+                onTap: _toggleFavorite,
+                child: Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFF3F0), borderRadius: BorderRadius.circular(12)), child: Icon(_favorite ? Icons.favorite : Icons.favorite_border, color: _favorite ? p2gRed : p2gTextLight)),
               ),
               const SizedBox(width: 10),
               Expanded(

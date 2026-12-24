@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import 'account.dart';
+import 'website.dart';
+import '../state.dart';
 import '../ui.dart';
 import 'product.dart';
 
@@ -189,7 +191,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
       child: Row(children: [
-        card('assets/brand/historique.png', 'Historique', () => _soon('Historique')),
+        card('assets/brand/historique.png', 'Historique', () {
+          if (!Session.instance.isLoggedIn) {
+            openAccount(context);
+            return;
+          }
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
+        }),
         card('assets/brand/achat_groupe.png', 'Achats Groupés', () => _soon('Achats groupés')),
         card('assets/brand/pack_pme.png', 'Packs PME', () => widget.onGoTab(4)),
       ]),
