@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import 'account.dart';
 import 'common.dart';
+import 'flash.dart';
 import 'group_buy.dart';
 import 'my_lists.dart';
 import 'website.dart';
@@ -26,6 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
   List<HomeBanner> _banners = [];
   bool _updateShown = false;
+  int _refresh = 0;
   List<Product> _promos = [];
   List<Product> _viewed = [];
   List<Product> _recent = [];
@@ -102,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _reload() async {
     unawaited(_loadConfig());
     setState(() {
+      _refresh++;
       _all.clear();
       _seen.clear();
       _page = 0;
@@ -211,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (remoteConfig['annonce_active'] == '1' && (remoteConfig['annonce_texte'] ?? '').isNotEmpty) SliverToBoxAdapter(child: _annonce()),
                   if (_banners.isNotEmpty) SliverToBoxAdapter(child: HeroSlider(banners: _banners, onOpen: _open)),
                   SliverToBoxAdapter(child: ListenableBuilder(listenable: lastViewed, builder: (_, _) => _features())),
+                  SliverToBoxAdapter(child: FlashSection(key: ValueKey(_refresh), onOpen: _open)),
                   if (_promos.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Promotions', _promos, 155, mini: false, link: 'Voir tout →')),
                   if (_viewed.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Produits les plus visités', _viewed, 110)),
                   if (_recent.isNotEmpty) SliverToBoxAdapter(child: _section('🆕 Nouveaux produits', _recent, 110, link: 'Voir plus →')),
