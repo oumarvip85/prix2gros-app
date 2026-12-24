@@ -83,9 +83,9 @@ jobs:
           [ $code -eq 0 ] || grep -E "Error|Expected|Actual|Failed|error:" "$RUNNER_TEMP/test.txt" | head -10 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
           exit $code
       - name: APK (arm64 récents, arm 32 bits anciens)
-        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/symbols -P force-version-code-ignoring-abi=true --dart-define=API_BASE=$API_BASE --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/symbols -P force-version-code-ignoring-abi=true --dart-define=API_BASE=$API_BASE --dart-define=BUILD=$((VERSION_BASE + GITHUB_RUN_NUMBER)) --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
       - name: AAB (Google Play)
-        run: flutter build appbundle --release --dart-define=API_BASE=$API_BASE --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
+        run: flutter build appbundle --release --dart-define=API_BASE=$API_BASE --dart-define=BUILD=$((VERSION_BASE + GITHUB_RUN_NUMBER)) --build-name=2.0.$GITHUB_RUN_NUMBER --build-number=$((VERSION_BASE + GITHUB_RUN_NUMBER))
       - name: Vérifier les signatures
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner

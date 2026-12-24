@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import 'account.dart';
@@ -24,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
   List<HomeBanner> _banners = [];
+  bool _updateShown = false;
   List<Product> _promos = [];
   List<Product> _viewed = [];
   List<Product> _recent = [];
@@ -98,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _reload() async {
+    unawaited(_loadConfig());
     setState(() {
       _all.clear();
       _seen.clear();
@@ -142,6 +145,44 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _loadConfig() async {
+    final c = await _safe(api.config(), <String, String>{});
+    if (!mounted || c.isEmpty) return;
+    setState(() => remoteConfig = c);
+    const build = int.fromEnvironment('BUILD');
+    final min = int.tryParse(c['app_min_build'] ?? '') ?? 0;
+    if (build == 0 || build >= min || _updateShown) return;
+    _updateShown = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Mise à jour requise'),
+          content: Text(c['app_message'] ?? ''),
+          actions: [
+            TextButton(onPressed: () => launchUrl(Uri.parse(c['app_url'] ?? ''), mode: LaunchMode.externalApplication), child: const Text('Mettre à jour')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _annonce() {
+    final link = remoteConfig['annonce_lien'] ?? '';
+    return Material(
+      color: p2gText,
+      child: InkWell(
+        onTap: link.startsWith('https://') ? () => launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(remoteConfig['annonce_texte'] ?? '', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+        ),
+      ),
+    );
+  }
+
   void _open(int id) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(id: id)));
 
   @override
@@ -167,6 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: CustomScrollView(
                 controller: _scroll,
                 slivers: [
+                  if (remoteConfig['annonce_active'] == '1' && (remoteConfig['annonce_texte'] ?? '').isNotEmpty) SliverToBoxAdapter(child: _annonce()),
                   if (_banners.isNotEmpty) SliverToBoxAdapter(child: HeroSlider(banners: _banners, onOpen: _open)),
                   SliverToBoxAdapter(child: ListenableBuilder(listenable: lastViewed, builder: (_, _) => _features())),
                   if (_promos.isNotEmpty) SliverToBoxAdapter(child: _section('🔥 Promotions', _promos, 155, mini: false, link: 'Voir tout →')),

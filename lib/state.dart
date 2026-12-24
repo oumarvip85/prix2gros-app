@@ -8,6 +8,9 @@ import 'api.dart';
 /// Dernier produit consulté (carte « Historique » de l'accueil).
 final lastViewed = ValueNotifier<({String image, double prix})?>(null);
 
+/// Dernière configuration reçue du serveur (annonce, contacts, version).
+Map<String, String> remoteConfig = {};
+
 /// Session utilisateur (connexion), conservée sur le téléphone.
 class Session extends ChangeNotifier {
   Session._();

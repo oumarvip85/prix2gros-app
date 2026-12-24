@@ -1,16 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../state.dart';
 import '../ui.dart';
 import 'common.dart';
 
 /// Coordonnées reprises de l'ancienne application.
-const _contacts = [
-  (Icons.mail_outline, 'Email', 'infosprix2gros@gmail.com', 'mailto:infosprix2gros@gmail.com'),
-  (Icons.chat_outlined, 'WhatsApp', '+225 07 59 26 06 52', 'https://wa.me/2250759260652'),
-  (Icons.call_outlined, 'Appel — Numéro 1', '+225 07 59 26 06 52', 'tel:+2250759260652'),
-  (Icons.call_outlined, 'Appel — Numéro 2', '+225 01 01 08 70 27', 'tel:+2250101087027'),
-];
+/// Numéros réglables depuis le tableau de pilotage.
+List<(IconData, String, String, String)> _contacts() {
+  String v(String k, String d) => (remoteConfig[k] ?? '').isEmpty ? d : remoteConfig[k]!;
+  final mail = v('email', 'infosprix2gros@gmail.com');
+  final wa = v('whatsapp', '2250759260652');
+  final tel = v('telephone', '2250101087027');
+  return [
+    (Icons.mail_outline, 'Email', mail, 'mailto:$mail'),
+    (Icons.chat_outlined, 'WhatsApp', '+$wa', 'https://wa.me/$wa'),
+    (Icons.call_outlined, 'Appel — Numéro 1', '+$wa', 'tel:+$wa'),
+    (Icons.call_outlined, 'Appel — Numéro 2', '+$tel', 'tel:+$tel'),
+  ];
+}
 
 class ContactScreen extends StatelessWidget {
   const ContactScreen({super.key});
@@ -21,7 +29,7 @@ class ContactScreen extends StatelessWidget {
       backgroundColor: p2gBg,
       appBar: redBar('Support', back: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        for (final c in _contacts)
+        for (final c in _contacts())
           card(onTap: () async {
             var ok = false;
             try {

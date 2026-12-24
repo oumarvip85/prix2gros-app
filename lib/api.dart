@@ -194,6 +194,12 @@ class Api {
     return ProductPage(_list(b['data']), _int(b['page'], page), _int(b['total_pages'], 1));
   }
 
+  /// Réglages publiés depuis le tableau de pilotage.
+  Future<Map<String, String>> config() async {
+    final b = await _get('config.php');
+    return {for (final e in b.entries) e.key: '${e.value}'};
+  }
+
   Future<List<HomeBanner>> banners() async {
     final b = await _get('banners.php');
     final d = b['banners'] ?? b['data'];
