@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import '../state.dart';
+import 'common.dart';
 import '../ui.dart';
 
 /// Section « Ventes flash » de l'accueil, avec compte à rebours.
