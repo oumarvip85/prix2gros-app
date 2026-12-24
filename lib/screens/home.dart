@@ -146,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadConfig() async {
-    final c = await _safe(api.config(), <String, String>{});
+    final c = await _safe(Api.instance.config(), <String, String>{});
     if (!mounted || c.isEmpty) return;
     setState(() => remoteConfig = c);
     const build = int.fromEnvironment('BUILD');
