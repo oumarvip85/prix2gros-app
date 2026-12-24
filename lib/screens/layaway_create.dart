@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../state.dart';
@@ -39,8 +42,16 @@ class _LayawayCreateScreenState extends State<LayawayCreateScreen> {
             },
         ],
       });
-      final id = asNum(r['plan_id']).toInt();
-      if (r['success'] != true || id <= 0) throw Exception(r['error'] ?? 'Création impossible.');
+      final draft = r['draft']?.toString();
+      final url = r['wave_launch_url']?.toString();
+      if (r['success'] != true || draft == null || url == null) throw Exception(r['error'] ?? 'Impossible de démarrer le paiement.');
+      if (!mounted) return;
+      final id = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => _DepositWaiting(draft: draft, url: url, amount: asNum(r['deposit']))));
+      if (id == null) {
+        // Acompte non confirmé : aucun plan, le panier reste intact.
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       await Cart.instance.clear();
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LayawayDetailScreen(planId: id)));
@@ -60,7 +71,7 @@ class _LayawayCreateScreenState extends State<LayawayCreateScreen> {
             child: Text(
               '• Un compte est obligatoire.\n'
               '• Montant minimum : 30 000 FCFA.\n'
-              '• Un acompte de 15 % est demandé au départ.\n'
+              "• Le plan n'est créé qu'après paiement de l'acompte de 15 %.\n"
               '• La durée choisie doit être respectée : 3 jours de grâce, puis pénalité de 1 % par jour.\n'
               "• En cas d'annulation, les frais ne sont pas remboursés ; le remboursement est étalé sur la même durée, par Mobile Money.\n"
               '• Livraison uniquement après paiement complet.\n'
@@ -122,8 +133,86 @@ class _LayawayCreateScreenState extends State<LayawayCreateScreen> {
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: p2gRed, padding: const EdgeInsets.symmetric(vertical: 14)),
             onPressed: ok ? _create : null,
-            child: Text(_busy ? 'Patientez…' : "Valider l'échelonnement"),
+            child: Text(_busy ? 'Patientez…' : "Payer l'acompte (${fcfa(deposit)})"),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Attend la confirmation de l'acompte ; renvoie l'identifiant du plan créé.
+class _DepositWaiting extends StatefulWidget {
+  const _DepositWaiting({required this.draft, required this.url, required this.amount});
+  final String draft;
+  final String url;
+  final double amount;
+
+  @override
+  State<_DepositWaiting> createState() => _DepositWaitingState();
+}
+
+class _DepositWaitingState extends State<_DepositWaiting> {
+  Timer? _timer;
+  int _polls = 0;
+  bool _stopped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+    _timer = Timer(const Duration(seconds: 5), _poll);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    try {
+      await launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Impossible d'ouvrir Wave.")));
+    }
+  }
+
+  Future<void> _poll() async {
+    try {
+      final r = await Api.instance.get('layaway.php', {'action': 'check_draft', 'draft': widget.draft});
+      if (r['confirmed'] == true) {
+        if (mounted) Navigator.of(context).pop(asNum(r['plan_id']).toInt());
+        return;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    if (++_polls >= 150) {
+      setState(() => _stopped = true);
+      return;
+    }
+    _timer = Timer(const Duration(seconds: 4), _poll);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: redBar('Acompte Wave', back: true),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (!_stopped) const CircularProgressIndicator(color: p2gRed),
+            const SizedBox(height: 18),
+            Text(_stopped ? 'Paiement non reçu' : 'En attente du paiement…', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p2gText)),
+            const SizedBox(height: 8),
+            Text(fcfa(widget.amount), style: const TextStyle(color: p2gTextLight)),
+            const SizedBox(height: 8),
+            const Text("Le plan sera créé seulement après confirmation de l'acompte.", textAlign: TextAlign.center, style: TextStyle(color: p2gTextLight)),
+            const SizedBox(height: 20),
+            OutlinedButton(onPressed: _open, child: const Text('Rouvrir Wave')),
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
+          ]),
         ),
       ),
     );
