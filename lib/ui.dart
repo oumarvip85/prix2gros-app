@@ -34,7 +34,7 @@ class ProductCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(color: mini ? const Color(0xFFF8F8F8) : Colors.white, child: ProductImage(url: p.imageUrl, fit: mini ? BoxFit.contain : BoxFit.cover)),
-                  if (p.isPromo && p.discount > 0)
+                  if (p.discount >= 40 || (p.isPromo && p.discount > 0))
                     _badge('-${p.discount}%', p2gRed)
                   else if (p.stock <= 0)
                     _badge('Indisponible', const Color(0xFFB2BEC3))

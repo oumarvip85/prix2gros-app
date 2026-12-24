@@ -77,14 +77,24 @@ class PackOrderScreen extends StatelessWidget {
               : ArrivalCard(status: o['statut_commande'], start: o['paid_at'] ?? o['created_at'], real: o['date_arrivee_colis'], method: 'bateau'),
         ),
         for (final i in _maps(o['items']))
-          card([
-            Text('${i['nom']}', style: const TextStyle(fontWeight: FontWeight.w700, color: p2gText)),
-            kv('Quantité', '${asNum(i['quantite']).toInt()}'),
-            kv('Total', fcfa(asNum(i['total']))),
+          card(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(id: asNum(i['pack_id']).toInt()))), [
+            Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 84, height: 84, child: ProductImage(url: i['image_url']?.toString()))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${i['nom']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: p2gText)),
+                  const SizedBox(height: 6),
+                  Text('Quantité : ${asNum(i['quantite']).toInt()}', style: const TextStyle(fontSize: 13, color: p2gTextLight)),
+                  const SizedBox(height: 2),
+                  Text(fcfa(asNum(i['total'])), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: p2gRed)),
+                ]),
+              ),
+            ]),
           ]),
         card([kv('Total', fcfa(asNum(o['total'])), color: p2gRed)]),
-        if (_unpaid(o['statut'])) PackPayButton(id: id, total: asNum(o['total'])),
       ],
+      bottom: (o) => _unpaid(o['statut']) ? PackPayButton(id: id, total: asNum(o['total'])) : null,
     );
   }
 }

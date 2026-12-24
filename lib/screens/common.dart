@@ -13,10 +13,13 @@ String frDate(dynamic s) {
 
 /// Page qui charge des données : attente, erreur avec « Réessayer », tirer pour actualiser.
 class LoadPage<T> extends StatefulWidget {
-  const LoadPage({super.key, required this.title, required this.load, required this.build});
+  const LoadPage({super.key, required this.title, required this.load, required this.build, this.bottom});
   final String title;
   final Future<T> Function() load;
   final List<Widget> Function(BuildContext context, T data, Future<void> Function() reload) build;
+
+  /// Barre fixée au bas de la page (bouton de paiement, etc.).
+  final Widget? Function(T data)? bottom;
 
   @override
   State<LoadPage<T>> createState() => _LoadPageState<T>();
@@ -61,7 +64,15 @@ class _LoadPageState<T> extends State<LoadPage<T>> {
     } else {
       body = const Center(child: CircularProgressIndicator(color: p2gRed));
     }
-    return Scaffold(backgroundColor: p2gBg, appBar: redBar(widget.title, back: true), body: body);
+    final bottom = data == null ? null : widget.bottom?.call(data);
+    return Scaffold(
+      backgroundColor: p2gBg,
+      appBar: redBar(widget.title, back: true),
+      body: body,
+      bottomNavigationBar: bottom == null
+          ? null
+          : Material(color: Colors.white, elevation: 8, child: Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 10), child: bottom)),
+    );
   }
 }
 

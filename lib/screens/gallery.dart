@@ -55,7 +55,13 @@ class _PackGalleryState extends State<PackGallery> {
           }
         },
         child: Stack(alignment: Alignment.center, children: [
-          AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(c)),
+          Positioned.fill(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(width: v.size.width, height: v.size.height, child: VideoPlayer(c)),
+            ),
+          ),
           if (!v.isPlaying) const Icon(Icons.play_circle_fill, size: 72, color: Colors.white70),
           Positioned(left: 0, right: 0, bottom: 0, child: VideoProgressIndicator(c, allowScrubbing: true, colors: const VideoProgressColors(playedColor: p2gRed))),
         ]),
@@ -67,8 +73,9 @@ class _PackGalleryState extends State<PackGallery> {
   Widget build(BuildContext context) {
     final offset = _hasVideo ? 1 : 0;
     final total = widget.images.length + offset;
-    return SizedBox(
-      height: 320,
+    // Avec vidéo (souvent verticale), la carte est plus haute pour limiter le recadrage.
+    return AspectRatio(
+      aspectRatio: _hasVideo ? 3 / 4 : 1,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(children: [
