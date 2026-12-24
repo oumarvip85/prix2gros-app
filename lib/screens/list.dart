@@ -85,7 +85,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                 SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 2, crossAxisSpacing: 2, childAspectRatio: 0.72),
                   delegate: SliverChildBuilderDelegate(
-                    (c, i) => ProductCard(p: _items[i], onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ProductScreen(id: _items[i].id)))),
+                    (c, i) => ProductCard(p: _items[i], onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ProductScreen(id: _items[i].id, title: _items[i].nom)))),
                     childCount: _items.length,
                   ),
                 ),

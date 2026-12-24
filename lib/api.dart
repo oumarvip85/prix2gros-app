@@ -65,30 +65,61 @@ class Product {
       );
 }
 
+class Variation {
+  Variation({required this.id, required this.attrs, required this.prix, this.prixOriginal, this.stock = 0, this.expAvion = 0, this.expBateau = 0, this.image});
+  final int id;
+  final Map<String, String> attrs;
+  final double prix;
+  final double? prixOriginal;
+  final int stock;
+  final double expAvion;
+  final double expBateau;
+  final String? image;
+}
+
+class Review {
+  Review({required this.nom, required this.note, required this.commentaire, required this.date});
+  final String nom;
+  final int note;
+  final String commentaire;
+  final String date;
+}
+
+class ReviewsResult {
+  ReviewsResult(this.items, this.moyenne, this.total);
+  final List<Review> items;
+  final double moyenne;
+  final int total;
+}
+
 class ProductDetail {
   ProductDetail({
     required this.base,
     required this.description,
+    required this.caracteristiques,
     required this.images,
-    required this.options,
+    required this.variations,
     required this.similaires,
-    this.fraisAvion,
-    this.fraisBateau,
+    required this.typeProduit,
+    this.categorie,
+    this.ventes = 0,
+    this.vues = 0,
+    this.expAvion = 0,
+    this.expBateau = 0,
   });
 
   final Product base;
   final String description;
+  final List<String> caracteristiques;
   final List<String> images;
-  final List<OptionGroup> options;
+  final List<Variation> variations;
   final List<Product> similaires;
-  final double? fraisAvion;
-  final double? fraisBateau;
-}
-
-class OptionGroup {
-  OptionGroup(this.nom, this.valeurs);
-  final String nom;
-  final List<String> valeurs;
+  final String typeProduit;
+  final String? categorie;
+  final int ventes;
+  final int vues;
+  final double expAvion;
+  final double expBateau;
 }
 
 int _int(Object? v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? d;
@@ -170,32 +201,78 @@ class Api {
     final imgs = <String>[
       if ((d['image_url'] ?? '').toString().isNotEmpty) d['image_url'].toString(),
     ];
+    void addImg(Object? u) {
+      final t = u is Map ? (u['url'] ?? u['image_url'])?.toString() : u?.toString();
+      if (t != null && t.isNotEmpty && !imgs.contains(t)) imgs.add(t);
+    }
+
     final supp = d['images_supplementaires'];
-    if (supp is List) {
-      for (final s in supp) {
-        final u = s is Map ? (s['url'] ?? s['image_url'])?.toString() : s?.toString();
-        if (u != null && u.isNotEmpty && !imgs.contains(u)) imgs.add(u);
+    if (supp is List) supp.forEach(addImg);
+    try {
+      final im = await _get('images.php', {'id': '$id'});
+      final l = im['images'];
+      if (l is List) l.forEach(addImg);
+    } catch (_) {}
+
+    final vars = <Variation>[];
+    final vr = d['variations'];
+    if (vr is List) {
+      for (final v in vr.whereType<Map>()) {
+        final attrsRaw = v['attrs'];
+        final attrs = <String, String>{};
+        if (attrsRaw is Map) attrsRaw.forEach((k, val) => attrs['$k'] = '$val');
+        vars.add(Variation(
+          id: _int(v['id']),
+          attrs: attrs,
+          prix: _dbl(v['prix']),
+          prixOriginal: v['prix_original'] == null || _dbl(v['prix_original']) == 0 ? null : _dbl(v['prix_original']),
+          stock: _int(v['stock']),
+          expAvion: _dbl(v['prix_expedition_avion']),
+          expBateau: _dbl(v['prix_expedition_bateau']),
+          image: (v['image'] ?? '').toString().isEmpty ? null : v['image'].toString(),
+        ));
       }
     }
-    final opts = <OptionGroup>[];
-    final og = d['options'];
-    if (og is List) {
-      for (final o in og.whereType<Map>()) {
-        final vals = (o['valeurs'] is List ? o['valeurs'] as List : const [])
-            .map((v) => v is Map ? (v['valeur'] ?? v['nom'] ?? '').toString() : v.toString())
-            .where((s) => s.isNotEmpty)
-            .toList();
-        if (vals.isNotEmpty) opts.add(OptionGroup((o['nom'] ?? '').toString(), vals));
+
+    final carac = <String>[];
+    final cr = d['caracteristiques'];
+    if (cr is List) {
+      for (final c in cr.whereType<Map>()) {
+        final t = (c['titre'] ?? '').toString();
+        final val = (c['valeur'] ?? '').toString();
+        if (t.isEmpty && val.isEmpty) continue;
+        carac.add(val.isNotEmpty ? '$t : $val' : t);
       }
     }
+
     return ProductDetail(
       base: Product.fromJson(d),
       description: (d['description'] ?? '').toString(),
+      caracteristiques: carac,
       images: imgs,
-      options: opts,
+      variations: vars,
       similaires: _list(d['similaires']),
-      fraisAvion: d['prix_expedition_avion'] == null ? null : _dbl(d['prix_expedition_avion']),
-      fraisBateau: d['prix_expedition_bateau'] == null ? null : _dbl(d['prix_expedition_bateau']),
+      typeProduit: (d['type_produit'] ?? '').toString(),
+      categorie: d['categorie']?.toString(),
+      ventes: _int(d['ventes']),
+      vues: _int(d['vues']),
+      expAvion: _dbl(d['prix_expedition_avion']),
+      expBateau: _dbl(d['prix_expedition_bateau']),
     );
+  }
+
+  Future<ReviewsResult> reviews(int productId) async {
+    final b = await _get('avis.php', {'produit_id': '$productId'});
+    final l = b['avis'];
+    final items = (l is List ? l : const [])
+        .whereType<Map>()
+        .map((m) => Review(
+              nom: (m['nom'] ?? '').toString(),
+              note: _int(m['note']),
+              commentaire: (m['commentaire'] ?? '').toString(),
+              date: (m['date_ajout'] ?? '').toString(),
+            ))
+        .toList();
+    return ReviewsResult(items, _dbl(b['note_moyenne']), _int(b['total']));
   }
 }
