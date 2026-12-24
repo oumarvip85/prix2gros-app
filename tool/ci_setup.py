@@ -54,6 +54,24 @@ must("<application" in m, "AndroidManifest : balise application introuvable")
 if "android.permission.INTERNET" not in m:
     m = m.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
 m = re.sub(r'android:label="[^"]*"', 'android:label="Prix2Gros"', m, count=1)
+
+# Retour depuis la page de paiement Wave : prix2gros://wave-return rouvre l'application existante.
+if 'android:scheme="prix2gros"' not in m:
+    must('android:launchMode="singleTop"' in m, "AndroidManifest : launchMode introuvable")
+    m = m.replace('android:launchMode="singleTop"', 'android:launchMode="singleTask"', 1)
+    m = re.sub(r'\s*android:taskAffinity=""', "", m)
+    link = (
+        '    <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n'
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW"/>\n'
+        '                <category android:name="android.intent.category.DEFAULT"/>\n'
+        '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+        '                <data android:scheme="prix2gros" android:host="wave-return"/>\n'
+        '            </intent-filter>\n'
+        '        </activity>'
+    )
+    must("</activity>" in m, "AndroidManifest : activité introuvable")
+    m = m.replace("</activity>", link, 1)
 manifest.write_text(m)
 
 appid = re.search(r'applicationId\s*=\s*"([^"]+)"', g)
