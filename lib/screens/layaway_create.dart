@@ -99,7 +99,16 @@ class _LayawayCreateScreenState extends State<LayawayCreateScreen> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (var m = 1; m <= 6; m++)
-              ChoiceChip(label: Text('$m mois (+${m * 4} %)'), selected: _months == m, onSelected: (_) => setState(() => _months = m)),
+              ChoiceChip(
+                label: Text('$m mois (+${m * 4} %)'),
+                selected: _months == m,
+                showCheckmark: true,
+                checkmarkColor: Colors.white,
+                selectedColor: const Color(0xFF1E9E4A),
+                backgroundColor: Colors.white,
+                labelStyle: TextStyle(color: _months == m ? Colors.white : p2gText, fontWeight: FontWeight.w700),
+                onSelected: (_) => setState(() => _months = m),
+              ),
           ]),
         ]),
         card([
@@ -109,13 +118,21 @@ class _LayawayCreateScreenState extends State<LayawayCreateScreen> {
           kv('Par mois (environ)', fcfa((total / _months).ceilToDouble())),
           kv('Acompte à payer (15 %)', fcfa(deposit), color: p2gRed),
         ]),
-        card([
-          for (final i in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('${i.quantite} × ${i.nom}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: p2gText)),
-            ),
-        ]),
+        for (final i in items)
+          card([
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 72, height: 72, child: ProductImage(url: i.image ?? ''))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i.nom, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p2gText)),
+                  if (i.variations.isNotEmpty) Text(i.variations.values.join(' / '), style: const TextStyle(fontSize: 12, color: p2gTextLight)),
+                  const SizedBox(height: 4),
+                  Text('${i.quantite} × ${fcfa(i.prixProduit + i.prixExpedition)}', style: const TextStyle(fontSize: 13, color: p2gRed, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            ]),
+          ]),
         CheckboxListTile(
           value: _accepted,
           onChanged: (v) => setState(() => _accepted = v ?? false),
