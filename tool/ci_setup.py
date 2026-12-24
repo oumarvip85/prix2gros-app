@@ -2,6 +2,7 @@
 """Prépare le projet Android généré par `flutter create` : signature de publication,
 permission Internet, nom de l'application. Échoue bruyamment si un motif est introuvable."""
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -73,6 +74,9 @@ if 'android:scheme="prix2gros"' not in m:
     must("</activity>" in m, "AndroidManifest : activité introuvable")
     m = m.replace("</activity>", link, 1)
 manifest.write_text(m)
+
+# Icône et écran de démarrage au logo P2G (remplacent ceux de Flutter).
+shutil.copytree("android_res", "android/app/src/main/res", dirs_exist_ok=True)
 
 appid = re.search(r'applicationId\s*=\s*"([^"]+)"', g)
 must(appid is not None, "applicationId introuvable")

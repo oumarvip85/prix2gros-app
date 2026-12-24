@@ -143,7 +143,7 @@ class AccountScreen extends StatelessWidget {
           child: _panel(Column(children: [
             _item(Icons.location_on_rounded, 'Mes adresses', const Color(0xFF00A383), () => _open(context, const AddressesScreen())),
             _item(Icons.headset_mic_rounded, 'Contacter le support', const Color(0xFF0984E3), () => _open(context, const ContactScreen())),
-            _item(Icons.info_rounded, 'À propos de Prix2Gros', const Color(0xFF6C5CE7), () => showDialog<void>(context: context, builder: (c) => AlertDialog(title: const Text('Prix2Gros'), content: const Text('Achat en gros directement depuis la Chine.'), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]))),
+            _item(Icons.info_rounded, 'À propos de Prix2Gros', const Color(0xFF6C5CE7), () => showDialog<void>(context: context, builder: (c) => AlertDialog(title: Image.asset('assets/logo/stacked.png', height: 90, semanticLabel: 'Prix2Gros'), content: const Text('Achat en gros directement depuis la Chine.'), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]))),
           ])),
         ),
         Padding(

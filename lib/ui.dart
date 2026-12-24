@@ -107,11 +107,14 @@ void openProduct(BuildContext context, int id, Widget Function(int id) builder) 
 }
 
 /// Barre rouge de l'application (titre blanc, actions à droite).
-AppBar redBar(String title, {List<Widget>? actions, bool back = false}) => AppBar(
+AppBar redBar(String title, {List<Widget>? actions, bool back = false, bool logo = false}) => AppBar(
       backgroundColor: p2gRed,
       foregroundColor: Colors.white,
       automaticallyImplyLeading: back,
       titleSpacing: 16,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: Colors.white)),
+      title: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (logo) ...[Image.asset('assets/logo/mark_white.png', height: 22), const SizedBox(width: 10)],
+        Flexible(child: Text(title, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: Colors.white))),
+      ]),
       actions: actions,
     );

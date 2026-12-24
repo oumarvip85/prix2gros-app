@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: p2gBg,
-      appBar: redBar('Prix2Gros', actions: [
+      appBar: redBar('Prix2Gros', logo: true, actions: [
         IconButton(icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28), onPressed: () {
           if (!Session.instance.isLoggedIn) {
             openAccount(context);

@@ -193,14 +193,7 @@ class _AuthScreenState extends State<AuthScreen> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(children: [
           if (_mode == _Mode.login || _mode == _Mode.register) ...[
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(color: p2gRed, borderRadius: BorderRadius.circular(20)),
-              child: const Icon(Icons.storefront, size: 32, color: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            const Text('Prix2Gros', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: p2gRed)),
+            Image.asset('assets/logo/stacked.png', height: 130, semanticLabel: 'Prix2Gros'),
             const Text('Votre boutique en ligne', style: TextStyle(fontSize: 13, color: p2gTextLight)),
             const SizedBox(height: 32),
             _tabs(),
