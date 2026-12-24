@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import 'account.dart';
 import '../ui.dart';
 import 'product.dart';
 
@@ -105,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: p2gBg,
       appBar: redBar('Prix2Gros', actions: [
         IconButton(icon: const Icon(Icons.notifications_none, color: Colors.white, size: 28), onPressed: () => widget.onGoTab(5)),
-        IconButton(icon: const Icon(Icons.account_circle, color: Colors.white, size: 30), onPressed: () {}),
+        IconButton(icon: const Icon(Icons.account_circle, color: Colors.white, size: 30), onPressed: () => openAccount(context)),
         const SizedBox(width: 6),
       ]),
       body: _firstLoad

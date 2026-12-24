@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/shell.dart';
+import 'state.dart';
 import 'ui.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Session.instance.restore();
+  await Cart.instance.restore();
   runApp(const Prix2GrosApp());
 }
 

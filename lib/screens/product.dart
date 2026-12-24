@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../state.dart';
 import '../ui.dart';
+import 'auth.dart';
 
 const _badgeColors = [Color(0xFFF42906), Color(0xFFE67E22), Color(0xFF2ECC71), Color(0xFF3498DB), Color(0xFF9B59B6), Color(0xFF1ABC9C), Color(0xFFE74C3C)];
 const _green = Color(0xFF00B894);
@@ -48,11 +50,17 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   void initState() {
     super.initState();
+    Session.instance.addListener(_rebuild);
     _load();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    Session.instance.removeListener(_rebuild);
     _pageCtl.dispose();
     super.dispose();
   }
@@ -147,6 +155,10 @@ class _ProductScreenState extends State<ProductScreen> {
   void _setVarQty(int id, int q, int max) => setState(() => _varQtys[id] = q.clamp(0, max));
 
   void _needLogin(String msg) {
+    if (Session.instance.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bientôt disponible dans la nouvelle version.')));
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
@@ -157,7 +169,7 @@ class _ProductScreenState extends State<ProductScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(c);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La connexion arrive dans la prochaine version.')));
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuthScreen()));
             },
             child: const Text('Se connecter', style: TextStyle(color: p2gRed)),
           ),
@@ -166,9 +178,82 @@ class _ProductScreenState extends State<ProductScreen> {
     );
   }
 
-  void _addToCart() {
-    // Comme l'ancienne application : il faut être connecté pour ajouter au panier (connexion à venir).
-    _needLogin('Vous devez être connecté pour ajouter des produits au panier.');
+  void _msg(String title, String msg) {
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(title: Text(title), content: Text(msg), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]),
+    );
+  }
+
+  Future<void> _addToCart() async {
+    if (!Session.instance.isLoggedIn) {
+      return _needLogin('Vous devez être connecté pour ajouter des produits au panier.');
+    }
+    final d = _d!;
+    final p = d.base;
+    if (_totalQty == 0) return _msg('Aucune sélection', 'Veuillez sélectionner une quantité pour au moins une variation.');
+    if (_totalQty < p.commandeMinimum) {
+      return _msg('Commande minimum', 'La commande minimum est de ${p.commandeMinimum} unité(s). Vous en avez sélectionné $_totalQty.');
+    }
+    if (_hasNoShipping) return _msg('Expédition indisponible', "Ce produit n'a pas d'option d'expédition disponible. Il ne peut pas être ajouté au panier.");
+    if (_hasAvion && _hasBateau && _shipping == null) return _msg('Expédition requise', "Veuillez choisir une méthode d'expédition.");
+    if (_missingVarShipping) return _msg('Transport indisponible', "Certaines variations sélectionnées n'ont pas de prix d'expédition pour cette méthode.");
+
+    final lines = <String>[];
+    if (!_hasVar) {
+      await Cart.instance.add(
+        id: p.id,
+        nom: p.nom,
+        prixProduit: p.prixAffiche,
+        prixExpedition: _shipPerUnit,
+        image: p.imageUrl,
+        quantite: _simpleQty,
+        commandeMinimum: p.commandeMinimum,
+        unite: p.unite,
+        shipping: _shipping,
+        isPromo: p.isPromo,
+      );
+      lines.add('$_simpleQty × ${p.nom}');
+    } else {
+      for (final v in d.variations) {
+        final q = _varQtys[v.id] ?? 0;
+        if (q == 0) continue;
+        await Cart.instance.add(
+          id: p.id,
+          nom: p.nom,
+          prixProduit: v.prix,
+          prixExpedition: _isVarT ? _varShip(v, _shipping!) : _shipPerUnit,
+          image: v.image ?? p.imageUrl,
+          quantite: q,
+          commandeMinimum: p.commandeMinimum,
+          unite: p.unite,
+          shipping: _shipping,
+          variations: v.attrs,
+          isPromo: p.isPromo,
+        );
+        lines.add('$q × ${v.attrs.values.join(' / ')}');
+      }
+      setState(_varQtys.clear);
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Ajouté au panier !'),
+        content: Text('${lines.join('\n')}\nTotal : ${fcfa(_grandTotal)}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Continuer')),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(c);
+              shellTab.value = 3;
+              Navigator.of(context).popUntil((r) => r.isFirst);
+            },
+            child: const Text('Voir le panier', style: TextStyle(color: p2gRed)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openFullscreen(List<String> imgs, int index) {
@@ -664,7 +749,8 @@ class _ProductScreenState extends State<ProductScreen> {
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: _border))),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            InkWell(
+            if (!Session.instance.isLoggedIn)
+              InkWell(
               onTap: () => _needLogin('Connectez-vous pour commander.'),
               child: Container(
                 width: double.infinity,

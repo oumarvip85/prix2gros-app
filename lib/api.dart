@@ -137,14 +137,45 @@ class Api {
   static final Api instance = Api._();
   final http.Client _c = http.Client();
 
+  /// Jeton de connexion (rempli par Session après login).
+  String? token;
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+
+  Map<String, dynamic> _decode(http.Response r, {bool throwOnFail = true}) {
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(r.bodyBytes));
+    } catch (_) {}
+    if (body is! Map<String, dynamic>) throw Exception('Erreur serveur (${r.statusCode})');
+    if (throwOnFail && body['success'] == false) throw Exception((body['error'] ?? 'Erreur').toString());
+    return body;
+  }
+
   Future<Map<String, dynamic>> _get(String path, [Map<String, String>? q]) async {
     final uri = Uri.parse('$apiBase/$path').replace(queryParameters: q);
-    final r = await _c.get(uri).timeout(const Duration(seconds: 25));
-    if (r.statusCode != 200) throw Exception('Erreur serveur (${r.statusCode})');
-    final body = jsonDecode(utf8.decode(r.bodyBytes));
-    if (body is! Map<String, dynamic>) throw Exception('Réponse invalide');
-    if (body['success'] == false) throw Exception((body['error'] ?? 'Erreur').toString());
-    return body;
+    final r = await _c.get(uri, headers: _headers).timeout(const Duration(seconds: 25));
+    return _decode(r);
+  }
+
+  Future<Map<String, dynamic>> post(String path, Map<String, Object?> body) async {
+    final uri = Uri.parse('$apiBase/$path');
+    final r = await _c.post(uri, headers: _headers, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
+    return _decode(r);
+  }
+
+  /// Appels auth.php : renvoie la réponse (success/error) sans lever d'exception.
+  Future<Map<String, dynamic>> auth(Map<String, Object?> body) async {
+    try {
+      final uri = Uri.parse('$apiBase/auth.php');
+      final r = await _c.post(uri, headers: _headers, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
+      return _decode(r, throwOnFail: false);
+    } catch (e) {
+      return {'success': false, 'error': 'Connexion impossible. Vérifiez votre connexion internet.'};
+    }
   }
 
   List<Product> _list(Object? raw) =>
