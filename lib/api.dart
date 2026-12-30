@@ -36,6 +36,7 @@ class Product {
     this.unite,
     this.commandeMinimum = 1,
     this.isPromo = false,
+    this.ventes = 0,
   });
 
   final int id;
@@ -49,8 +50,10 @@ class Product {
   final String? unite;
   final int commandeMinimum;
   final bool isPromo;
+  final int ventes;
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
+        ventes: _int(j['ventes']),
         id: _int(j['id']),
         nom: (j['nom'] ?? '').toString(),
         prixAffiche: _dbl(j['prix_affiche'] ?? j['prix']),

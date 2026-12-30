@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import 'list.dart';
+import 'photo_results.dart';
 
 /// Recherche par texte (suggestions de mots-clés) ou par photo.
 class SearchScreen extends StatefulWidget {
@@ -20,7 +20,6 @@ class _SearchScreenState extends State<SearchScreen> {
   final _ctl = TextEditingController();
   Timer? _debounce;
   List<String> _words = [];
-  bool _analysing = false;
 
   @override
   void dispose() {
@@ -66,17 +65,12 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final file = await ImagePicker().pickImage(source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 80);
       if (file == null || !mounted) return;
-      setState(() => _analysing = true);
       final bytes = await file.readAsBytes();
-      final png = bytes.length > 3 && bytes[0] == 0x89 && bytes[1] == 0x50;
-      final found = await Api.instance.imageSearch(base64Encode(bytes), png ? 'image/png' : 'image/jpeg');
       if (!mounted) return;
-      setState(() => _analysing = false);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductListScreen(results: found, title: 'Recherche par photo')));
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PhotoResultsScreen(photo: bytes)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _analysing = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recherche par photo indisponible pour le moment.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’ouvrir la photo.')));
     }
   }
 
@@ -96,21 +90,15 @@ class _SearchScreenState extends State<SearchScreen> {
             decoration: InputDecoration(
               hintText: 'Rechercher un produit',
               prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.photo_camera, color: p2gRed), onPressed: _analysing ? null : _photo),
+              suffixIcon: IconButton(icon: const Icon(Icons.photo_camera, color: p2gRed), onPressed: _photo),
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
             ),
           ),
         ),
-        if (_analysing)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(children: [CircularProgressIndicator(color: p2gRed), SizedBox(height: 10), Text('Analyse de la photo…')]),
-          )
-        else
-          Expanded(
-            child: ListView(children: [
+        Expanded(
+          child: ListView(children: [
               for (final t in _words)
                 Material(
                   color: Colors.white,
@@ -124,8 +112,8 @@ class _SearchScreenState extends State<SearchScreen> {
                     },
                   ),
                 ),
-            ]),
-          ),
+          ]),
+        ),
       ]),
     );
   }
